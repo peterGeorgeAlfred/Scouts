@@ -1,20 +1,30 @@
-@inject UiStateService Ui
+@* Menu items are shown from the user's PERMISSIONS (scope), not roles: a leader assigned to a team sees
+   members/meetings immediately, without signing out. The API enforces the same rules. *@
 <div class="brand-panel">
     <img src="icons/icon-192.png" alt="" class="brand-logo" />
-    <MudText Typo="Typo.subtitle1" Align="Align.Center" Class="brand-name">@Ui.T("AppName")</MudText>
+    <MudText Typo="Typo.subtitle1" Align="Align.Center" Class="brand-name">@T("AppName")</MudText>
 </div>
 <MudNavMenu Class="nav-menu">
-    <AuthorizeView Roles="@AppRoles.LeadershipRoles">
-        <MudNavLink Href="dashboard" Icon="@Icons.Material.Filled.Dashboard">@Ui.T("Dashboard")</MudNavLink>
-    </AuthorizeView>
-    <MudNavLink Href="profile" Icon="@Icons.Material.Filled.AccountCircle">@Ui.T("Profile")</MudNavLink>
-    <AuthorizeView Roles="@AppRoles.LeadershipRoles">
-        <MudNavLink Href="structure" Icon="@Icons.Material.Filled.AccountTree">@Ui.T("Structure")</MudNavLink>
-        <MudNavLink Href="members" Icon="@Icons.Material.Filled.Groups">@Ui.T("Members")</MudNavLink>
-        <MudNavLink Href="leaders" Icon="@Icons.Material.Filled.SupervisorAccount">@Ui.T("Leaders")</MudNavLink>
-        <MudNavLink Href="meetings" Icon="@Icons.Material.Filled.EventAvailable">@Ui.T("Meetings")</MudNavLink>
-    </AuthorizeView>
-    <AuthorizeView Roles="SuperAdmin,GroupLeader,SectorLeader">
-        <MudNavLink Href="promotions" Icon="@Icons.Material.Filled.TrendingUp">@Ui.T("Promotions")</MudNavLink>
-    </AuthorizeView>
+    @if (Perms.IsAnyLeader)
+    {
+        <MudNavLink Href="dashboard" Icon="@Icons.Material.Filled.Dashboard">@T("Dashboard")</MudNavLink>
+        <MudNavLink Href="structure" Icon="@Icons.Material.Filled.AccountTree">@T("Structure")</MudNavLink>
+        @if (P.IsSuperAdmin || P.GroupIds.Count > 0)
+        {
+            <MudNavLink Href="groups" Icon="@Icons.Material.Filled.Flag">@T("Groups")</MudNavLink>
+        }
+        @if (P.IsSuperAdmin || P.SectorIds.Count > 0)
+        {
+            <MudNavLink Href="sectors" Icon="@Icons.Material.Filled.Workspaces">@T("Sectors")</MudNavLink>
+        }
+        <MudNavLink Href="teams" Icon="@Icons.Material.Filled.Diversity3">@T("Teams")</MudNavLink>
+        <MudNavLink Href="members" Icon="@Icons.Material.Filled.Groups">@T("Members")</MudNavLink>
+        <MudNavLink Href="leaders" Icon="@Icons.Material.Filled.SupervisorAccount">@T("Leaders")</MudNavLink>
+        <MudNavLink Href="meetings" Icon="@Icons.Material.Filled.EventAvailable">@T("Meetings")</MudNavLink>
+        @if (P.CanCreateTeams)
+        {
+            <MudNavLink Href="promotions" Icon="@Icons.Material.Filled.TrendingUp">@T("Promotions")</MudNavLink>
+        }
+    }
+    <MudNavLink Href="profile" Icon="@Icons.Material.Filled.AccountCircle">@T("Profile")</MudNavLink>
 </MudNavMenu>

@@ -1,0 +1,23 @@
+@* Team dropdown limited to the user's scope (api/structure). Label shows "Sector / Team". *@
+<MudSelect T="int?" Value="Value" ValueChanged="ValueChanged" Label="@(Label ?? T("Team"))" Variant="Variant.Outlined" Margin="Margin"
+           Clearable="Clearable" Disabled="Disabled" Required="Required" RequiredError="@T("Required")" Class="@Class">
+    @foreach (var s in _structure?.Groups.SelectMany(g => g.Sectors) ?? [])
+    {
+        foreach (var t in s.Teams)
+        {
+            <MudSelectItem T="int?" Value="@t.Id">@N(s.NameAr, s.NameEn) / @N(t.NameAr, t.NameEn)</MudSelectItem>
+        }
+    }
+</MudSelect>
+@code {
+    [Parameter] public int? Value { get; set; }
+    [Parameter] public EventCallback<int?> ValueChanged { get; set; }
+    [Parameter] public string? Label { get; set; }
+    [Parameter] public bool Clearable { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool Required { get; set; }
+    [Parameter] public Margin Margin { get; set; } = Margin.None;
+    [Parameter] public string? Class { get; set; }
+    private StructureDto? _structure;
+    protected override async Task OnInitializedAsync() => _structure = await ApiErrors.TryLoadAsync(Api.GetStructureAsync);
+}

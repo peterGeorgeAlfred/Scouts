@@ -1,0 +1,56 @@
+@page "/sectors"
+@attribute [Authorize]
+@* Sectors (قطاعات) list: filter by group, search, paging, create/edit (dialog), delete.
+   Create/delete need the parent group in scope; edit needs the sector in scope. *@
+
+<PageHeader Title="@T("Sectors")" Subtitle="@T("SectorsSubtitle")">
+    @if (P.CanCreateSectors)
+    {
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => Edit(null)">@T("AddSector")</MudButton>
+    }
+</PageHeader>
+
+<PagedTable @ref="_table" TItem="SectorListDto" Load="@(q => Api.PagedAsync<SectorListDto>("api/sectors", q, ("groupId", GroupId)))">
+    <Filters>
+        <MudSelect T="int?" Value="GroupId" ValueChanged="GroupChanged" Label="@T("Group")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="filter-select">
+            @foreach (var g in _structure?.Groups ?? []) { <MudSelectItem T="int?" Value="@g.Id">@N(g.NameAr, g.NameEn)</MudSelectItem> }
+        </MudSelect>
+    </Filters>
+    <Header>
+        <MudTh>@T("Name")</MudTh>
+        <MudTh>@T("Group")</MudTh>
+        <MudTh>@T("TeamCount")</MudTh>
+        <MudTh></MudTh>
+    </Header>
+    <Row>
+        <MudTd DataLabel="@T("Name")"><span class="team-dot" style="background:@context.Color"></span>@N(context.NameAr, context.NameEn)</MudTd>
+        <MudTd DataLabel="@T("Group")">@N(context.GroupNameAr, context.GroupNameEn)</MudTd>
+        <MudTd DataLabel="@T("TeamCount")"><MudLink Href="@($"teams?sectorId={context.Id}")">@context.TeamCount</MudLink></MudTd>
+        <MudTd>
+            <RowActions OnEdit="() => Edit(context)" OnDelete="() => Delete(context)" CanDelete="P.CanManageGroup(context.GroupId)" />
+        </MudTd>
+    </Row>
+</PagedTable>
+
+@code {
+    [SupplyParameterFromQuery] public int? GroupId { get; set; }
+    private PagedTable<SectorListDto>? _table;
+    private StructureDto? _structure;
+
+    protected override async Task OnInitializedAsync() => _structure = await ApiErrors.TryLoadAsync(Api.GetStructureAsync);
+
+    private async Task GroupChanged(int? id) { GroupId = id; await _table!.ReloadAsync(); }
+
+    private async Task Edit(SectorListDto? item)
+    {
+        var parameters = new DialogParameters<SectorDialog> { { x => x.Item, item }, { x => x.DefaultGroupId, GroupId } };
+        var dialog = await Dialogs.ShowAsync<SectorDialog>(T(item is null ? "AddSector" : "EditSector"), parameters);
+        if (await dialog.Result is { Canceled: false }) await _table!.ReloadAsync();
+    }
+
+    private async Task Delete(SectorListDto item)
+    {
+        if (!await ConfirmDeleteAsync(N(item.NameAr, item.NameEn))) return;
+        if (await SendAsync(() => Api.DeleteAsync($"api/sectors/{item.Id}"), "Deleted")) await _table!.ReloadAsync();
+    }
+}

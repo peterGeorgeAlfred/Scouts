@@ -1,0 +1,46 @@
+@page "/groups"
+@attribute [Authorize]
+@* Groups list: search + paging + create/edit (dialog) + delete. Create/delete = SuperAdmin; edit = group leaders too. *@
+
+<PageHeader Title="@T("Groups")" Subtitle="@T("GroupsSubtitle")">
+    @if (P.IsSuperAdmin)
+    {
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => Edit(null)">@T("AddGroup")</MudButton>
+    }
+</PageHeader>
+
+<PagedTable @ref="_table" TItem="GroupListDto" Load="@(q => Api.PagedAsync<GroupListDto>("api/groups", q))">
+    <Header>
+        <MudTh>@T("Name")</MudTh>
+        <MudTh>@T("Phone")</MudTh>
+        <MudTh>@T("Address")</MudTh>
+        <MudTh>@T("SectorCount")</MudTh>
+        <MudTh></MudTh>
+    </Header>
+    <Row>
+        <MudTd DataLabel="@T("Name")">@N(context.NameAr, context.NameEn)</MudTd>
+        <MudTd DataLabel="@T("Phone")"><span dir="ltr">@context.Phone</span></MudTd>
+        <MudTd DataLabel="@T("Address")">@context.Address</MudTd>
+        <MudTd DataLabel="@T("SectorCount")"><MudLink Href="@($"sectors?groupId={context.Id}")">@context.SectorCount</MudLink></MudTd>
+        <MudTd>
+            <RowActions OnEdit="() => Edit(context)" OnDelete="() => Delete(context)" CanDelete="P.IsSuperAdmin" />
+        </MudTd>
+    </Row>
+</PagedTable>
+
+@code {
+    private PagedTable<GroupListDto>? _table;
+
+    private async Task Edit(GroupListDto? item)
+    {
+        var parameters = new DialogParameters<GroupDialog> { { x => x.Item, item } };
+        var dialog = await Dialogs.ShowAsync<GroupDialog>(T(item is null ? "AddGroup" : "EditGroup"), parameters);
+        if (await dialog.Result is { Canceled: false }) await _table!.ReloadAsync();
+    }
+
+    private async Task Delete(GroupListDto item)
+    {
+        if (!await ConfirmDeleteAsync(N(item.NameAr, item.NameEn))) return;
+        if (await SendAsync(() => Api.DeleteAsync($"api/groups/{item.Id}"), "Deleted")) await _table!.ReloadAsync();
+    }
+}

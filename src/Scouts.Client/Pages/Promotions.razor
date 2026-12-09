@@ -1,8 +1,5 @@
 @page "/promotions"
-@attribute [Authorize(Roles = "SuperAdmin,GroupLeader,SectorLeader")]
-@inject ApiClient Api
-@inject UiStateService Ui
-@inject ISnackbar Snackbar
+@attribute [Authorize]
 
 <PageTitle>@Ui.T("Promotions")</PageTitle>
 <div class="page-heading">
@@ -14,7 +11,7 @@
 <MudAlert Severity="Severity.Info" Class="mb-4">@Ui.T("PromotionHelp")</MudAlert>
 
 <MudPaper Class="pa-4 mb-4 section-card" Elevation="1">
-    <MudGrid AlignItems="AlignItems.End">
+    <MudGrid Class="align-end">
         <MudItem xs="12" md="4"><MudTextField @bind-Value="_academicYear" Label="@Ui.T("AcademicYear")" Placeholder="2026/2027" Variant="Variant.Outlined" Required="true" RequiredError="@Ui.T("Required")" /></MudItem>
         <MudItem xs="6" md="4"><MudButton Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true" StartIcon="@Icons.Material.Filled.Refresh" OnClick="Preview" Disabled="_loading">@Ui.T("RefreshPreview")</MudButton></MudItem>
         <MudItem xs="6" md="4"><MudButton Variant="Variant.Filled" Color="Color.Success" FullWidth="true" Disabled="@(_selected.Count == 0 || _saving)" OnClick="AskToExecute">@Ui.T("PromoteSelected") (@_selected.Count)</MudButton></MudItem>

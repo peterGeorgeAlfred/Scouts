@@ -1,0 +1,14 @@
+@* Standard page title row: title + subtitle on one side, action buttons on the other. Also sets the browser tab title. *@
+<PageTitle>@Title - @T("AppName")</PageTitle>
+<div class="page-heading">
+    <div>
+        <MudText Typo="Typo.h4">@Title</MudText>
+        @if (!string.IsNullOrWhiteSpace(Subtitle)) { <MudText Typo="Typo.body2" Color="Color.Secondary">@Subtitle</MudText> }
+    </div>
+    <div class="d-flex gap-2 flex-wrap">@ChildContent</div>
+</div>
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

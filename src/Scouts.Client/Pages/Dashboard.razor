@@ -1,7 +1,5 @@
 @page "/dashboard"
-@attribute [Authorize(Roles = AppRoles.LeadershipRoles)]
-@inject ApiClient Api
-@inject UiStateService Ui
+@attribute [Authorize]
 
 <PageTitle>@Ui.T("Dashboard")</PageTitle>
 <div class="page-heading">
@@ -78,7 +76,7 @@ else
         <MudItem xs="12" lg="4">
             <MudPaper Class="pa-4 mb-4 section-card" Elevation="1">
                 <MudText Typo="Typo.h6">@Ui.T("Attendance")</MudText>
-                <MudChart T="double" ChartType="ChartType.Donut" InputData="_attendanceData" InputLabels="_attendanceLabels" Width="100%" Height="260px" />
+                <MudChart T="double" ChartType="ChartType.Donut" ChartSeries="@(new List<ChartSeries<double>> { new() { Name = T("Attendance"), Data = _attendanceData } })" ChartLabels="@(new[] { T("Present"), T("Absent") })" Width="100%" Height="260px" />
             </MudPaper>
             <MudPaper Class="pa-4 section-card" Elevation="1">
                 <MudText Typo="Typo.h6" Class="mb-2">@Ui.T("BudgetByLeader")</MudText>
@@ -117,7 +115,6 @@ else
     private DashboardDto? _data;
     private bool _loading = true;
     private double[] _attendanceData = [0, 0];
-    private string[] _attendanceLabels = [];
 
     protected override async Task OnInitializedAsync() => await Load();
 
@@ -127,7 +124,6 @@ else
         try
         {
             _data = await Api.GetDashboardAsync();
-            _attendanceLabels = [Ui.T("Present"), Ui.T("Absent")];
             _attendanceData = _data is null ? [0, 0] : [(double)_data.OverallAttendanceRate, (double)(100 - _data.OverallAttendanceRate)];
         }
         catch (Exception)

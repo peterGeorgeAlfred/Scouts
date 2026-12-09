@@ -66,7 +66,9 @@ html[data-theme="dark"] .upload-button { color:#62C887; border-color:#62C887; }
 #blazor-error-ui .reload { color:#176B3A; font-weight:600; margin-inline-start:.5rem; }
 #blazor-error-ui .dismiss { cursor:pointer; margin-inline-start:auto; font-size:1.2rem; }
 
-/* RTL tables read right-to-left */
+/* ---- RTL / Arabic ------------------------------------------------------------------
+   Most flipping is done by <MudRTLProvider> (layouts). Use logical CSS (margin-inline-start, inset-inline-end)
+   instead of left/right so rules work in both directions. */
 [dir="rtl"] .mud-table-cell { text-align:start; }
 
 /* Mobile */
@@ -75,4 +77,31 @@ html[data-theme="dark"] .upload-button { color:#62C887; border-color:#62C887; }
     .page-heading > .mud-button-root { width:100%; }
     .app-content { padding:12px!important; margin-top:8px!important; }
     .login-card { padding:1.5rem!important; }
+}
+
+/* Phone numbers, emails, IDs are always typed left-to-right, but stay aligned with the form in Arabic. */
+.ltr-input input { direction:ltr; }
+[dir="rtl"] .ltr-input input { text-align:right; }
+
+/* List toolbar: search + filters */
+.search-box { flex:1 1 240px; max-width:360px; }
+.filter-select { flex:0 1 240px; min-width:180px; }
+.toolbar .mud-input-control { margin-top:0; }
+
+/* Row action buttons + icon-only file upload */
+.row-actions { justify-content:flex-end; flex-wrap:nowrap; }
+.upload-icon { position:relative; display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:50%; cursor:pointer; color:var(--scout-green); }
+.upload-icon:hover { background:var(--scout-green-soft); }
+.upload-icon input { position:absolute; inset:0; opacity:0; cursor:pointer; }
+html[data-theme="dark"] .upload-icon { color:#62C887; }
+
+/* Language switch on the login page */
+.auth-shell { position:relative; }
+.auth-lang { position:absolute; top:1rem; inset-inline-end:1rem; color:var(--scout-green); }
+
+/* Arabic text renders a bit small at the same size; give it more line height. */
+html[lang="ar"] body { line-height:1.7; }
+
+@media (max-width:600px) {
+    .search-box, .filter-select { max-width:none; flex-basis:100%; }
 }

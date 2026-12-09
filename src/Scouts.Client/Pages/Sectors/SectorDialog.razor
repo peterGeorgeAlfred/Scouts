@@ -1,0 +1,49 @@
+@* Create (Item = null) or edit a sector. Group list = groups the user manages (SuperAdmin: all). *@
+<MudDialog>
+    <DialogContent>
+        <MudGrid>
+            <MudItem xs="12">
+                <MudSelect T="int" ToStringFunc="@Text(_structure?.Groups, x => x.Id, x => N(x.NameAr, x.NameEn))" @bind-Value="_r.GroupId" Label="@T("Group")" Variant="Variant.Outlined" Required="true" RequiredError="@T("Required")">
+                    @foreach (var g in (_structure?.Groups ?? []).Where(g => P.CanManageGroup(g.Id) || g.Id == _r.GroupId))
+                    {
+                        <MudSelectItem T="int" Value="@g.Id">@N(g.NameAr, g.NameEn)</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="6"><MudTextField @bind-Value="_r.NameAr" Label="@T("ArabicName")" Variant="Variant.Outlined" Required="true" RequiredError="@T("Required")" /></MudItem>
+            <MudItem xs="12" sm="6"><MudTextField @bind-Value="_r.NameEn" Label="@T("EnglishName")" Variant="Variant.Outlined" Required="true" RequiredError="@T("Required")" /></MudItem>
+            <MudItem xs="12" sm="6"><MudColorPicker @bind-Text="_r.Color" Label="@T("Color")" Variant="Variant.Outlined" ShowAlpha="false" /></MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()">@T("Cancel")</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save" Disabled="_saving">@T("Save")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Parameter] public SectorListDto? Item { get; set; }
+    [Parameter] public int? DefaultGroupId { get; set; }
+    private SectorRequest _r = new();
+    private StructureDto? _structure;
+    private bool _saving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _r = Item is null
+            ? new SectorRequest { GroupId = DefaultGroupId ?? 0 }
+            : new SectorRequest { GroupId = Item.GroupId, NameAr = Item.NameAr, NameEn = Item.NameEn, Color = Item.Color };
+        _structure = await ApiErrors.TryLoadAsync(Api.GetStructureAsync);
+    }
+
+    private async Task Save()
+    {
+        if (!Require((_r.GroupId <= 0, "Group"), (string.IsNullOrWhiteSpace(_r.NameAr), "ArabicName"), (string.IsNullOrWhiteSpace(_r.NameEn), "EnglishName"))) return;
+        _r.Color = ColorUtil.ToHex6(_r.Color);
+        _saving = true;
+        var ok = await SendAsync(() => Item is null ? Api.PostAsync("api/sectors", _r) : Api.PutAsync($"api/sectors/{Item.Id}", _r));
+        _saving = false;
+        if (ok) Dialog.Close(DialogResult.Ok(true));
+    }
+}

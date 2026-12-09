@@ -1,0 +1,94 @@
+@page "/meetings/new"
+@page "/meetings/{Id:int}"
+@attribute [Authorize]
+@* Create / edit a weekly meeting. On create every active team member gets an "Absent" row, then we go to the attendance page.
+   Team is locked after creation. Collected amount must have the leader who holds the money. *@
+
+<PageHeader Title="@T(Id is null ? "NewMeeting" : "EditMeeting")">
+    @if (Id is int id)
+    {
+        <MudButton Variant="Variant.Outlined" Color="Color.Success" StartIcon="@Icons.Material.Filled.FactCheck" Href="@($"meetings/{id}/attendance")">@T("TakeAttendance")</MudButton>
+    }
+    <MudButton Variant="Variant.Text" StartIcon="@(Ui.IsRtl ? Icons.Material.Filled.ArrowForward : Icons.Material.Filled.ArrowBack)" Href="meetings">@T("Back")</MudButton>
+</PageHeader>
+
+@if (_loadFailed) { <MudAlert Severity="Severity.Error">@T("LoadFailed")</MudAlert> }
+else if (_loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+else
+{
+    <MudPaper Class="pa-4 section-card" Elevation="1">
+        <MudGrid>
+            <MudItem xs="12" md="4">
+                <TeamSelect Value="_teamId" ValueChanged="v => _teamId = v" Required="true" Disabled="@(Id is not null)" />
+                @if (Id is not null) { <MudText Typo="Typo.caption" Color="Color.Secondary">@T("MeetingTeamLocked")</MudText> }
+            </MudItem>
+            <MudItem xs="12" md="4"><MudDatePicker @bind-Date="_date" Label="@T("Date")" Required="true" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" md="4"><MudTimePicker @bind-Time="_time" Label="@T("Time")" Required="true" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.ScoutLesson" Label="@T("ScoutLesson")" Lines="2" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.ReligiousLesson" Label="@T("ReligiousLesson")" Lines="2" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.CulturalLesson" Label="@T("CulturalLesson")" Lines="2" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" md="4"><MudNumericField T="decimal" @bind-Value="_r.AmountCollected" Label="@T("Collected")" Min="0" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" md="4">
+                <MudSelect T="int?" @bind-Value="_r.CollectedByLeaderId" Label="@T("CollectedBy")" Clearable="true" Variant="Variant.Outlined">
+                    @foreach (var l in _leaders) { <MudSelectItem T="int?" Value="@l.Id">@N(l.FullNameAr, l.FullNameEn)</MudSelectItem> }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.Notes" Label="@T("Notes")" Variant="Variant.Outlined" /></MudItem>
+        </MudGrid>
+        <div class="d-flex gap-2 mt-4 flex-wrap">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Save" Disabled="_saving">@T("Save")</MudButton>
+            <MudButton Variant="Variant.Text" Href="meetings">@T("Cancel")</MudButton>
+        </div>
+    </MudPaper>
+}
+
+@code {
+    [Parameter] public int? Id { get; set; }
+    [SupplyParameterFromQuery(Name = "teamId")] public int? DefaultTeamId { get; set; }
+    private MeetingRequest _r = new();
+    private int? _teamId;
+    private DateTime? _date = DateTime.Today;
+    private TimeSpan? _time = new(18, 0, 0);
+    private IReadOnlyList<LeaderDto> _leaders = [];
+    private bool _loading = true, _loadFailed, _saving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _teamId = DefaultTeamId;
+            // Leaders visible to me (my scope). 200 is plenty for a dropdown.
+            _leaders = (await Api.PagedAsync<LeaderDto>("api/leaders", new PagedQuery { PageSize = 200 }))?.Items ?? [];
+            if (Id is int id)
+            {
+                var m = await Api.GetAsync<MeetingDto>($"api/meetings/{id}") ?? throw new InvalidOperationException();
+                _r = new MeetingRequest { TeamId = m.TeamId, ScoutLesson = m.ScoutLesson, ReligiousLesson = m.ReligiousLesson, CulturalLesson = m.CulturalLesson, AmountCollected = m.AmountCollected, CollectedByLeaderId = m.CollectedByLeaderId, Notes = m.Notes };
+                _teamId = m.TeamId;
+                _date = m.Date.ToDateTime(TimeOnly.MinValue);
+                _time = m.StartTime.ToTimeSpan();
+            }
+        }
+        catch (Exception) { _loadFailed = true; }
+        _loading = false;
+    }
+
+    private async Task Save()
+    {
+        if (!Require((_teamId is null, "Team"), (_date is null, "Date"), (_time is null, "Time"),
+                     (_r.AmountCollected > 0 && _r.CollectedByLeaderId is null, "CollectedBy"))) return;
+        _r.TeamId = _teamId!.Value;
+        _r.Date = DateOnly.FromDateTime(_date!.Value);
+        _r.StartTime = TimeOnly.FromTimeSpan(_time!.Value);
+        _saving = true;
+        try
+        {
+            if (Id is int id) { if (await SendAsync(() => Api.PutAsync($"api/meetings/{id}", _r))) Nav.NavigateTo("meetings"); return; }
+            using var response = await Api.PostAsync("api/meetings", _r);
+            if (!response.IsSuccessStatusCode) { Snackbar.Add(await ApiErrors.ReadAsync(response), Severity.Error); return; }
+            Snackbar.Add(T("Saved"), Severity.Success);
+            Nav.NavigateTo($"meetings/{await response.Content.ReadFromJsonAsync<int>()}/attendance"); // next step: attendance
+        }
+        catch (Exception) { Snackbar.Add(T("LoadFailed"), Severity.Error); }
+        finally { _saving = false; }
+    }
+}

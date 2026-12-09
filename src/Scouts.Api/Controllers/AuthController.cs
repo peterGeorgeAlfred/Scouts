@@ -9,8 +9,12 @@ using Scouts.Shared;
 namespace Scouts.Api.Controllers;
 
 [ApiController, Route("api/auth"), Authorize]
-public sealed class AuthController(UserManager<ApplicationUser> users, AppDbContext db, FileStorageService files) : ControllerBase
+public sealed class AuthController(UserManager<ApplicationUser> users, AppDbContext db, FileStorageService files, ScopeAccessService access) : ControllerBase
 {
+    /// <summary>What the current user can manage. Client caches it (PermissionService) to show/hide menu items and buttons.</summary>
+    [HttpGet("permissions")]
+    public async Task<ActionResult<PermissionsDto>> Permissions(CancellationToken ct) => await access.GetAsync(ct);
+
     [HttpGet("me")]
     public async Task<ActionResult<CurrentUserDto>> Me()
     {

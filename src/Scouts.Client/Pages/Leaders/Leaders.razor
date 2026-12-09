@@ -1,0 +1,45 @@
+@page "/leaders"
+@attribute [Authorize]
+@* Leaders list: search, paging, edit page (profile + documents + assignments), delete (soft, API side).
+   Shows leaders assigned inside my scope + unassigned leaders when I can assign. *@
+
+<PageHeader Title="@T("Leaders")" Subtitle="@T("LeadersSubtitle")">
+    @if (P.CanAssignLeaders)
+    {
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd" Href="leaders/new">@T("AddLeader")</MudButton>
+    }
+</PageHeader>
+
+<PagedTable @ref="_table" TItem="LeaderDto" Load="@(q => Api.PagedAsync<LeaderDto>("api/leaders", q))">
+    <Header>
+        <MudTh>@T("Leader")</MudTh>
+        <MudTh>@T("Mobile")</MudTh>
+        <MudTh>@T("Assignments")</MudTh>
+        <MudTh></MudTh>
+    </Header>
+    <Row>
+        <MudTd DataLabel="@T("Leader")"><PersonCell ImageUrl="@context.ProfileImageUrl" Name="@N(context.FullNameAr, context.FullNameEn)" Caption="@context.Email" /></MudTd>
+        <MudTd DataLabel="@T("Mobile")"><span dir="ltr">@context.Mobile</span></MudTd>
+        <MudTd DataLabel="@T("Assignments")">
+            <div class="chip-list">
+                @foreach (var a in context.Assignments)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Info">@N(a.PositionAr, a.PositionEn) – @N(a.ScopeNameAr, a.ScopeNameEn)</MudChip>
+                }
+            </div>
+        </MudTd>
+        <MudTd>
+            <RowActions OnEdit="@(() => Nav.NavigateTo($"leaders/{context.Id}"))" OnDelete="() => Delete(context)" CanEdit="P.CanAssignLeaders" CanDelete="P.CanAssignLeaders" />
+        </MudTd>
+    </Row>
+</PagedTable>
+
+@code {
+    private PagedTable<LeaderDto>? _table;
+
+    private async Task Delete(LeaderDto l)
+    {
+        if (!await ConfirmDeleteAsync(N(l.FullNameAr, l.FullNameEn))) return;
+        if (await SendAsync(() => Api.DeleteAsync($"api/leaders/{l.Id}"), "Deleted")) await _table!.ReloadAsync();
+    }
+}

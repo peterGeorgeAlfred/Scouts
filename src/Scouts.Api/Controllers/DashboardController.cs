@@ -7,12 +7,14 @@ using Scouts.Shared;
 
 namespace Scouts.Api.Controllers;
 
-[ApiController, Route("api/dashboard"), Authorize(Roles = AppRoles.LeadershipRoles)]
+// Scope-based (see ScopeAccessService). Any leader sees stats for the teams in their scope.
+[ApiController, Route("api/dashboard"), Authorize]
 public sealed class DashboardController(AppDbContext db, ScopeAccessService access) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<DashboardDto>> Get(CancellationToken ct)
     {
+        if (!await access.IsAnyLeaderAsync(ct)) return Forbid();
         var allowed = await access.GetAllowedTeamIdsAsync(ct);
         var teams = await db.Teams.AsNoTracking().Where(x => x.IsActive && allowed.Contains(x.Id))
             .Select(x => new { x.Id, x.NameAr, x.NameEn, x.Color, x.SectorId, GroupId = x.Sector.GroupId, MemberCount = x.Members.Count(m => m.Status == MemberStatus.Active) }).ToListAsync(ct);
@@ -45,7 +47,7 @@ public sealed class DashboardController(AppDbContext db, ScopeAccessService acce
 
         var latestMeetingIds = meetings.OrderByDescending(x => x.Date).Take(8 * Math.Max(1, teams.Count)).Select(x => x.Id).ToHashSet();
         var frequentIds = attendance.Where(x => latestMeetingIds.Contains(x.MeetingId) && x.Status == AttendanceStatus.Absent).GroupBy(x => x.MemberId).OrderByDescending(x => x.Count()).Take(8).Select(x => x.Key).ToList();
-        var frequent = await db.Members.AsNoTracking().Where(x => frequentIds.Contains(x.Id)).Select(x => new MemberDto(x.Id, x.TeamId, x.FullNameAr, x.FullNameEn, x.Mobile, x.BirthDate, x.JoinDate, x.AcademicGradeId, x.AcademicGrade.NameAr, x.AcademicGrade.NameEn, x.GenderId, x.Gender.NameAr, x.Gender.NameEn, x.Status, x.ProfileImagePath, x.Address, x.GuardianName, x.GuardianMobile, x.Notes)).ToListAsync(ct);
+        var frequent = await db.Members.AsNoTracking().Where(x => frequentIds.Contains(x.Id)).Select(Mappings.Member).ToListAsync(ct);
         frequent = frequent.OrderBy(x => frequentIds.IndexOf(x.Id)).ToList();
 
         var totalRows = attendance.Count;

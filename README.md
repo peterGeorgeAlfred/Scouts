@@ -2,6 +2,10 @@
 
 A small, organized bilingual scout-group management system built with **.NET 10**, **Blazor WebAssembly PWA**, **MudBlazor**, **ASP.NET Core Identity**, **ASP.NET Core Web API**, **EF Core**, and **SQL Server**.
 
+## Documentation
+
+Start with `CLAUDE.md` (rules and commands), then `docs/` – ARCHITECTURE, PERMISSIONS, LOCALIZATION, HOW-TO-ADD-A-PAGE, GOTCHAS, ROADMAP.
+
 ## Architecture decision
 
 The solution uses a **standalone Blazor WebAssembly PWA** for the UI and a separate ASP.NET Core API.
@@ -24,7 +28,8 @@ The PWA caches the application shell. API and Identity requests are deliberately
 - Teams with color, default gender, and allowed ordered academic grades.
 - Leaders and assistants through seeded lookup positions.
 - Group, sector, and team assignments; each assignment synchronizes an ASP.NET Core Identity role.
-- Role-based API authorization plus assignment-based data scoping. A team leader only receives assigned team data.
+- Scope-based authorization (`ScopeAccessService`): a leader assigned to a group/sector/team can manage everything inside it immediately (members, meetings, attendance). See `docs/PERMISSIONS.md`.
+- Individual pages with search, server paging and create/edit/delete for groups, sectors, teams, members, leaders and meetings.
 - Member profile: names, mobile, email, national ID, address, birth/join dates, grade, gender, guardian, emergency contact, medical notes, status, notes, and profile photo.
 - Leader profile image and leader-only birth-certificate upload.
 - Weekly meetings with date/time, scout/religious/cultural lessons, notes, amount collected, and responsible leader.
@@ -40,7 +45,7 @@ Roles are intentionally simple:
 
 `SuperAdmin`, `GroupLeader`, `GroupAssistant`, `SectorLeader`, `SectorAssistant`, `TeamLeader`, `TeamAssistant`, `Member`.
 
-Roles define capability. `LeaderAssignment` defines data scope. This avoids creating thousands of dynamic roles such as `Team-14`, while still using role authorization rather than policy authorization.
+`LeaderAssignment` defines what a leader can manage; roles are kept in sync for information only (bearer-token role claims are stale until re-login), so API checks use scope, not roles.
 
 ## Seeded lookups
 

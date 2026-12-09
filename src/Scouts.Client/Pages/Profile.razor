@@ -1,8 +1,5 @@
 @page "/profile"
 @attribute [Authorize]
-@inject ApiClient Api
-@inject UiStateService Ui
-@inject ISnackbar Snackbar
 
 <PageTitle>@Ui.T("Profile")</PageTitle>
 <div class="page-heading">
@@ -31,7 +28,7 @@ else
         <div class="person-cell mb-4">
             @if (!string.IsNullOrWhiteSpace(_profile.ProfileImageUrl))
             {
-                <MudAvatar Size="Size.Large" Image="@Api.FileUrl(_profile.ProfileImageUrl)" Alt="@Localized(_profile.FullNameAr, _profile.FullNameEn)" />
+                <MudAvatar Size="Size.Large"><MudImage Src="@Api.FileUrl(_profile.ProfileImageUrl)" Alt="@Localized(_profile.FullNameAr, _profile.FullNameEn)" /></MudAvatar>
             }
             else
             {
@@ -83,7 +80,7 @@ else
             Snackbar.Add(Ui.T("FileTooLarge"), Severity.Warning);
             return;
         }
-        using var response = await Api.UploadOwnFileAsync(e.File, certificate);
+        using var response = await Api.UploadAsync($"api/auth/profile/{(certificate ? "birth-certificate" : "image")}", e.File);
         if (response.IsSuccessStatusCode)
         {
             Snackbar.Add(Ui.T("Saved"), Severity.Success);

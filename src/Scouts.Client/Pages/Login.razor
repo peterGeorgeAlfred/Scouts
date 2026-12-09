@@ -2,7 +2,6 @@
 @layout EmptyLayout
 @attribute [AllowAnonymous]
 @inject AuthService Auth
-@inject UiStateService Ui
 @inject NavigationManager Navigation
 
 <PageTitle>@Ui.T("SignIn") - @Ui.T("AppName")</PageTitle>
@@ -14,21 +13,22 @@
     {
         <MudAlert Severity="Severity.Error" Class="mb-4" role="alert">@_error</MudAlert>
     }
-    <form @onsubmit="SignIn" @onsubmit:preventDefault="true" novalidate>
-        <MudForm @ref="_form" ValidationDelay="0">
+    @* MudForm (v9) renders its own <form>. Do NOT wrap it in another <form> and do NOT use ButtonType.Submit:
+       nested forms make the browser post natively, reload the page, and sign-in never runs.
+       Enter in the password field signs in via OnKeyDown. *@
+    <MudForm @ref="_form" ValidationDelay="0">
             <MudTextField @bind-Value="_email" Label="@Ui.T("Email")" Variant="Variant.Outlined" Required="true"
                           RequiredError="@Ui.T("Required")" InputType="InputType.Email" Adornment="Adornment.Start"
-                          AdornmentIcon="@Icons.Material.Filled.Email" AutoComplete="username" Class="mb-3" />
+                          AdornmentIcon="@Icons.Material.Filled.Email" UserAttributes="@(new Dictionary<string, object?> { ["autocomplete"] = "username" })" Class="mb-3" />
             <MudTextField @bind-Value="_password" Label="@Ui.T("Password")" Variant="Variant.Outlined" Required="true"
                           RequiredError="@Ui.T("Required")" InputType="@(_showPassword ? InputType.Text : InputType.Password)"
                           Adornment="Adornment.End" AdornmentIcon="@(_showPassword ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)"
-                          OnAdornmentClick="TogglePassword" AutoComplete="current-password" Class="mb-4" />
+                          OnAdornmentClick="TogglePassword" OnKeyDown="@(e => e.Key == "Enter" ? SignIn() : Task.CompletedTask)" Immediate="true" UserAttributes="@(new Dictionary<string, object?> { ["autocomplete"] = "current-password" })" Class="mb-4" />
             <MudButton FullWidth="true" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large"
-                       ButtonType="ButtonType.Submit" Disabled="_busy">
+                       ButtonType="ButtonType.Button" OnClick="SignIn" Disabled="_busy">
                 @(_busy ? Ui.T("SigningIn") : Ui.T("SignIn"))
             </MudButton>
-        </MudForm>
-    </form>
+    </MudForm>
 </MudPaper>
 
 @code {
@@ -55,7 +55,7 @@
     private async Task SignIn()
     {
         if (_busy || _form is null) return;
-        await _form.Validate();
+        await _form.ValidateAsync();
         if (!_form.IsValid) return;
 
         _busy = true;

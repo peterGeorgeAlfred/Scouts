@@ -2,52 +2,51 @@
 @implements IDisposable
 @inject UiStateService Ui
 @inject AuthService Auth
+@inject PermissionService Perms
 @inject NavigationManager Navigation
 
-<MudThemeProvider Theme="_theme" IsDarkMode="@Ui.IsDark" />
+@* MudRTLProvider flips every MudBlazor component (drawer side, paddings, icons, inputs) for Arabic. *@
+<MudThemeProvider Theme="AppTheme.Theme" IsDarkMode="@Ui.IsDark" />
 <MudPopoverProvider />
-<MudDialogProvider />
+<MudDialogProvider CloseButton="true" MaxWidth="MaxWidth.Medium" FullWidth="true" />
 <MudSnackbarProvider />
-<MudLayout>
-    <MudAppBar Elevation="1" Color="Color.Primary" Dense="true">
-        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="ToggleDrawer" Title="@Ui.T("OpenMenu")" aria-label="@Ui.T("OpenMenu")" />
-        <MudText Typo="Typo.h6" Class="mx-2">@Ui.T("AppName")</MudText>
-        <MudSpacer />
-        <MudTooltip Text="@Ui.T("ToggleTheme")">
-            <MudIconButton Icon="@(Ui.IsDark ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)" Color="Color.Inherit" OnClick="ToggleTheme" aria-label="@Ui.T("ToggleTheme")" />
-        </MudTooltip>
-        <MudTooltip Text="@Ui.T("Language")">
-            <MudMenu Icon="@Icons.Material.Filled.Language" Color="Color.Inherit" AriaLabel="@Ui.T("Language")" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
-                <MudMenuItem OnClick="@(() => ChangeLanguage("en"))" Selected="@(Ui.Language == "en")">English</MudMenuItem>
-                <MudMenuItem OnClick="@(() => ChangeLanguage("ar"))" Selected="@(Ui.Language == "ar")">العربية</MudMenuItem>
-            </MudMenu>
-        </MudTooltip>
-        <MudTooltip Text="@Ui.T("SignOut")">
-            <MudIconButton Icon="@Icons.Material.Filled.Logout" Color="Color.Inherit" OnClick="Logout" aria-label="@Ui.T("SignOut")" />
-        </MudTooltip>
-    </MudAppBar>
-    <MudDrawer @bind-Open="_drawerOpen" Elevation="2" Variant="DrawerVariant.Responsive" Anchor="@(Ui.IsRtl ? Anchor.End : Anchor.Start)">
-        <NavMenu />
-    </MudDrawer>
-    <MudMainContent>
-        <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="app-content pa-4 mt-2">@Body</MudContainer>
-    </MudMainContent>
-</MudLayout>
+<MudRTLProvider RightToLeft="@Ui.IsRtl">
+    <MudLayout>
+        <MudAppBar Elevation="1" Color="Color.Primary" Dense="true">
+            <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="ToggleDrawer" aria-label="@Ui.T("OpenMenu")" />
+            <MudText Typo="Typo.h6" Class="mx-2 text-truncate">@Ui.T("AppName")</MudText>
+            <MudSpacer />
+            <MudTooltip Text="@Ui.T("ToggleTheme")">
+                <MudIconButton Icon="@(Ui.IsDark ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)" Color="Color.Inherit" OnClick="Ui.ToggleThemeAsync" aria-label="@Ui.T("ToggleTheme")" />
+            </MudTooltip>
+            <LanguageSwitch />
+            <MudTooltip Text="@Ui.T("SignOut")">
+                <MudIconButton Icon="@Icons.Material.Filled.Logout" Color="Color.Inherit" OnClick="Logout" aria-label="@Ui.T("SignOut")" />
+            </MudTooltip>
+        </MudAppBar>
+        @* Anchor.Start = left in English, right in Arabic (MudRTLProvider handles it). Do not switch to End for RTL. *@
+        <MudDrawer @bind-Open="_drawerOpen" Elevation="2" Variant="DrawerVariant.Responsive" Anchor="Anchor.Start" ClipMode="DrawerClipMode.Never">
+            @* Render after permissions load: NavMenu has no parameters, so it would not re-render on its own. *@
+            @if (Perms.Loaded) { <NavMenu /> }
+        </MudDrawer>
+        <MudMainContent>
+            <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="app-content pa-4 mt-2">
+                @if (Perms.Loaded) { @Body }
+                else { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+            </MudContainer>
+        </MudMainContent>
+    </MudLayout>
+</MudRTLProvider>
 
 @code {
     private bool _drawerOpen = true;
-    private readonly MudTheme _theme = new()
+    protected override async Task OnInitializedAsync()
     {
-        PaletteLight = new PaletteLight { Primary = "#176B3A", Secondary = "#D8A31A", Background = "#F6F8F6", AppbarBackground = "#176B3A" },
-        PaletteDark = new PaletteDark { Primary = "#62C887", Secondary = "#F1C75B", Background = "#101613", Surface = "#17201B", AppbarBackground = "#132D1F" },
-        LayoutProperties = new LayoutProperties { DefaultBorderRadius = "12px" }
-    };
-    protected override void OnInitialized() => Ui.Changed += OnUiChanged;
-    protected override async Task OnAfterRenderAsync(bool firstRender) { if (firstRender) await Ui.InitializeAsync(); }
+        Ui.Changed += OnUiChanged;
+        await Perms.EnsureLoadedAsync(); // pages read Perms.Current synchronously
+    }
     private void OnUiChanged() => InvokeAsync(StateHasChanged);
     private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
-    private Task ToggleTheme() => Ui.ToggleThemeAsync();
-    private Task ChangeLanguage(string language) => Ui.SetLanguageAsync(language);
     private async Task Logout() { await Auth.LogoutAsync(); Navigation.NavigateTo("login", true); }
     public void Dispose() => Ui.Changed -= OnUiChanged;
 }

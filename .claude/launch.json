@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "api",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "src/Scouts.Api", "--launch-profile", "https", "--urls", "https://localhost:7081"],
+      "port": 7081,
+      "url": "https://localhost:7081"
+    },
+    {
+      "name": "client",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "src/Scouts.Client", "--launch-profile", "https"],
+      "port": 7082,
+      "url": "https://localhost:7082"
+    }
+  ]
+}

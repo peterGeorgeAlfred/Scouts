@@ -1,12 +1,10 @@
 @page "/"
 @attribute [Authorize]
-@inject NavigationManager Navigation
+@* Landing: leaders -> dashboard, members -> profile. *@
 @code {
-    [CascadingParameter] private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
     protected override async Task OnInitializedAsync()
     {
-        var state = await AuthenticationStateTask!;
-        var leadership = AppRoles.LeadershipRoles.Split(',').Any(state.User.IsInRole);
-        Navigation.NavigateTo(leadership ? "/dashboard" : "/profile", true);
+        await Perms.EnsureLoadedAsync();
+        Nav.NavigateTo(Perms.IsAnyLeader ? "/dashboard" : "/profile", true);
     }
 }

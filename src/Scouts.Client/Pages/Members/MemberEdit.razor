@@ -1,0 +1,123 @@
+@page "/members/new"
+@page "/members/{Id:int}"
+@attribute [Authorize]
+@* Create / edit one member. Email + temporary password (create only) also create a sign-in account with role Member. *@
+
+<PageHeader Title="@T(Id is null ? "NewMember" : "EditMember")">
+    <MudButton Variant="Variant.Text" StartIcon="@BackIcon" Href="members">@T("Back")</MudButton>
+</PageHeader>
+
+@if (_loadFailed)
+{
+    <MudAlert Severity="Severity.Error">@T("LoadFailed")</MudAlert>
+}
+else if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <MudPaper Class="pa-4 section-card" Elevation="1">
+        <MudGrid>
+            <MudItem xs="12" md="4"><TeamSelect Value="_teamId" ValueChanged="v => _teamId = v" Required="true" /></MudItem>
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.FullNameAr" Label="@T("ArabicFullName")" Required="true" RequiredError="@T("Required")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.FullNameEn" Label="@T("EnglishFullName")" Required="true" RequiredError="@T("Required")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.Mobile" Label="@T("Mobile")" Required="true" RequiredError="@T("Required")" Variant="Variant.Outlined" InputType="InputType.Telephone" Class="ltr-input" /></MudItem>
+            <MudItem xs="12" md="4">
+                <MudSelect T="int" ToStringFunc="@Text(_lookups?.Genders, x => x.Id, x => N(x.NameAr, x.NameEn))" @bind-Value="_r.GenderId" Label="@T("Gender")" Required="true" Variant="Variant.Outlined">
+                    @foreach (var x in _lookups?.Genders ?? []) { <MudSelectItem T="int" Value="@x.Id">@N(x.NameAr, x.NameEn)</MudSelectItem> }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" md="4">
+                <MudSelect T="int" ToStringFunc="@Text(_lookups?.AcademicGrades, x => x.Id, x => N(x.NameAr, x.NameEn))" @bind-Value="_r.AcademicGradeId" Label="@T("AcademicGrade")" Required="true" Variant="Variant.Outlined">
+                    @foreach (var x in _lookups?.AcademicGrades ?? []) { <MudSelectItem T="int" Value="@x.Id">@N(x.NameAr, x.NameEn)</MudSelectItem> }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" md="4"><MudDatePicker @bind-Date="_birth" Label="@T("BirthDate")" Required="true" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" md="4"><MudDatePicker @bind-Date="_join" Label="@T("JoinDate")" Required="true" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" md="4">
+                <MudSelect T="MemberStatus" @bind-Value="_r.Status" Label="@T("Status")" Variant="Variant.Outlined">
+                    @foreach (var s in Enum.GetValues<MemberStatus>()) { <MudSelectItem T="MemberStatus" Value="@s">@T($"Status_{s}")</MudSelectItem> }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.NationalId" Label="@T("NationalId")" Variant="Variant.Outlined" Class="ltr-input" /></MudItem>
+            <MudItem xs="12" md="8"><MudTextField @bind-Value="_r.Address" Label="@T("Address")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.GuardianName" Label="@T("GuardianName")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.GuardianMobile" Label="@T("GuardianMobile")" Variant="Variant.Outlined" InputType="InputType.Telephone" Class="ltr-input" /></MudItem>
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.EmergencyMobile" Label="@T("EmergencyMobile")" Variant="Variant.Outlined" InputType="InputType.Telephone" Class="ltr-input" /></MudItem>
+            @if (Id is null)
+            {
+                <MudItem xs="12" md="6"><MudTextField @bind-Value="_r.Email" Label="@T("AccountEmail")" Variant="Variant.Outlined" InputType="InputType.Email" Class="ltr-input" /></MudItem>
+                <MudItem xs="12" md="6"><MudTextField @bind-Value="_r.TemporaryPassword" Label="@T("TemporaryPassword")" HelperText="@T("PasswordHelp")" InputType="InputType.Password" Variant="Variant.Outlined" /></MudItem>
+            }
+            else
+            {
+                <MudItem xs="12" md="6"><MudTextField @bind-Value="_r.Email" Label="@T("Email")" Variant="Variant.Outlined" InputType="InputType.Email" Class="ltr-input" /></MudItem>
+            }
+            <MudItem xs="12" md="6"><MudTextField @bind-Value="_r.MedicalNotes" Label="@T("MedicalNotes")" Lines="2" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" md="6"><MudTextField @bind-Value="_r.Notes" Label="@T("Notes")" Lines="2" Variant="Variant.Outlined" /></MudItem>
+        </MudGrid>
+        <div class="d-flex gap-2 mt-4 flex-wrap">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Save" Disabled="_saving">@T("Save")</MudButton>
+            <MudButton Variant="Variant.Text" Href="members">@T("Cancel")</MudButton>
+        </div>
+    </MudPaper>
+}
+
+@code {
+    [Parameter] public int? Id { get; set; }
+    [SupplyParameterFromQuery(Name = "teamId")] public int? DefaultTeamId { get; set; }
+    private MemberRequest _r = new();
+    private int? _teamId;
+    private DateTime? _birth = DateTime.Today.AddYears(-10), _join = DateTime.Today;
+    private LookupsDto? _lookups;
+    private bool _loading = true, _loadFailed, _saving;
+    private string BackIcon => Ui.IsRtl ? Icons.Material.Filled.ArrowForward : Icons.Material.Filled.ArrowBack;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _lookups = await Api.GetLookupsAsync();
+            _teamId = DefaultTeamId;
+            if (Id is int id)
+            {
+                var m = await Api.GetAsync<MemberDto>($"api/members/{id}") ?? throw new InvalidOperationException();
+                _r = new MemberRequest
+                {
+                    TeamId = m.TeamId, FullNameAr = m.FullNameAr, FullNameEn = m.FullNameEn, Mobile = m.Mobile, Email = m.Email, BirthDate = m.BirthDate, JoinDate = m.JoinDate,
+                    AcademicGradeId = m.AcademicGradeId, GenderId = m.GenderId, NationalId = m.NationalId, Address = m.Address, GuardianName = m.GuardianName,
+                    GuardianMobile = m.GuardianMobile, EmergencyMobile = m.EmergencyMobile, MedicalNotes = m.MedicalNotes, Notes = m.Notes, Status = m.Status
+                };
+                _teamId = m.TeamId;
+                _birth = m.BirthDate.ToDateTime(TimeOnly.MinValue);
+                _join = m.JoinDate.ToDateTime(TimeOnly.MinValue);
+            }
+        }
+        catch (Exception) { _loadFailed = true; }
+        _loading = false;
+    }
+
+    private async Task Save()
+    {
+        if (!Require((_teamId is null, "Team"), (string.IsNullOrWhiteSpace(_r.FullNameAr), "ArabicFullName"), (string.IsNullOrWhiteSpace(_r.FullNameEn), "EnglishFullName"),
+                     (string.IsNullOrWhiteSpace(_r.Mobile), "Mobile"), (_r.GenderId <= 0, "Gender"), (_r.AcademicGradeId <= 0, "AcademicGrade"),
+                     (_birth is null, "BirthDate"), (_join is null, "JoinDate"))) return;
+        if (Id is null)
+        {
+            var hasEmail = !string.IsNullOrWhiteSpace(_r.Email);
+            var hasPassword = !string.IsNullOrWhiteSpace(_r.TemporaryPassword);
+            if (hasEmail != hasPassword) { Snackbar.Add(T("EmailAndPasswordTogether"), Severity.Warning); return; }
+            if (hasPassword && _r.TemporaryPassword!.Length < 12) { Snackbar.Add(T("PasswordTooShort"), Severity.Warning); return; }
+            if (!hasEmail) { _r.Email = null; _r.TemporaryPassword = null; }
+        }
+        _r.TeamId = _teamId!.Value;
+        _r.BirthDate = DateOnly.FromDateTime(_birth!.Value);
+        _r.JoinDate = DateOnly.FromDateTime(_join!.Value);
+
+        _saving = true;
+        var ok = await SendAsync(() => Id is int id ? Api.PutAsync($"api/members/{id}", _r) : Api.PostAsync("api/members", _r));
+        _saving = false;
+        if (ok) Nav.NavigateTo($"members?teamId={_r.TeamId}");
+    }
+}

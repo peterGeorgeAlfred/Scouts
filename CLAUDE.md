@@ -1,0 +1,53 @@
+# CLAUDE.md – instructions for AI assistants working on Scouts
+
+Read this first. It is loaded automatically by Claude Code. Details live in `docs/`:
+
+| File | Read it when you… |
+|---|---|
+| `docs/ARCHITECTURE.md` | need the big picture, data model, or the list of API endpoints |
+| `docs/PERMISSIONS.md` | touch anything about who can see/do what (leaders, scopes) |
+| `docs/LOCALIZATION.md` | add text, a page, or fix Arabic/RTL layout |
+| `docs/HOW-TO-ADD-A-PAGE.md` | add a new entity / CRUD page (step-by-step recipe with code) |
+| `docs/GOTCHAS.md` | something "should work" but doesn't (MudBlazor 9 traps found so far) |
+| `docs/ROADMAP.md` | pick the next task; known gaps and review items |
+
+## Stack (do not change without asking)
+.NET 10 · Blazor WebAssembly PWA (`src/Scouts.Client`) · MudBlazor **9.14** · ASP.NET Core Web API + Identity bearer tokens (`src/Scouts.Api`) · EF Core 10 + SQL Server · shared DTOs (`src/Scouts.Shared/Contracts.cs`). Central package versions in `Directory.Packages.props`.
+
+## Commands
+```powershell
+dotnet build Scouts.sln                 # must end with 0 errors; also check there are no NEW "MUD0002" warnings (they are real bugs)
+dotnet test Scouts.sln
+dotnet run --project src/Scouts.Api --launch-profile https --urls https://localhost:7081   # API (port 5081 may be used by another local project)
+dotnet run --project src/Scouts.Client --launch-profile https                             # UI on https://localhost:7082
+```
+Dev login: the SuperAdmin from `src/Scouts.Api/appsettings.json` (`Seed:SuperAdminEmail`) with the password in `appsettings.Development.json`.
+After changing client code, restart the client and hard-reload the browser (the PWA service worker caches the old build).
+
+## Golden rules
+1. **Permissions = scope, not roles.** API controllers use `[Authorize]` + `ScopeAccessService` checks. Never add `[Authorize(Roles = "...Leader")]` for leader features (role claims in tokens are stale). Only `SuperAdmin` may use a Roles attribute. See `docs/PERMISSIONS.md`.
+2. **Every list endpoint is paged**: `GET api/<entity>?page=&pageSize=&search=&<filters>` → `PagedResult<T>`; use `[FromQuery] PagedQuery q` + `.ToPagedAsync(q, ct)` (`Services/Mappings.cs`).
+3. **Every page/component inherits `AppComponentBase`** (set in `_Imports.razor`). Use `T("Key")` for text and `N(ar, en)` for bilingual DB values. Do **not** `@inject UiStateService/ApiClient/ISnackbar` in pages – the base class already has `Ui, Api, Snackbar, Dialogs, Nav, Perms`.
+4. **Every new text key goes in BOTH `Resources/en.json` and `Resources/ar.json`** (same key, same order). No hard-coded UI strings.
+5. **RTL**: use logical CSS (`margin-inline-start`, `inset-inline-end`), never `left/right`. Phones/emails/IDs: add `Class="ltr-input"`. Don't flip anchors manually – `MudRTLProvider` in the layouts does it.
+6. **No schema changes without a migration plan.** The DB is created with `EnsureCreatedAsync` (no migrations yet), so new columns/tables are NOT added to existing databases. See ROADMAP "Migrations".
+7. Write short comments explaining *why* (rules, traps) at the top of each file/class – this codebase is maintained by different models; comments are the hand-off.
+8. Keep DTO projections in one place (`Mappings.cs` or a static `Map` in the controller). `MemberDto` is only built in `Mappings.Member`.
+
+## Folder map
+```
+src/Scouts.Shared/Contracts.cs        DTOs, requests (validation attrs), enums, PagedQuery/PagedResult, PermissionsDto
+src/Scouts.Api/Controllers/           one controller per entity: Groups, Sectors, Teams, Members, Leaders, Meetings (+Auth, Dashboard, Lookups, Promotions, Structure, Users)
+src/Scouts.Api/Services/              ScopeAccessService (permissions), Mappings (projections + paging), FileStorageService
+src/Scouts.Api/Data/                  AppDbContext (entities + model config), DatabaseSeeder (lookups, roles, protected SuperAdmin)
+src/Scouts.Client/Components/         AppComponentBase, PagedTable<T>, PageHeader, RowActions, PersonCell, TeamSelect, ColorUtil
+src/Scouts.Client/Layout/             MainLayout, EmptyLayout (login), NavMenu, LanguageSwitch, AppTheme
+src/Scouts.Client/Pages/<Entity>/     <Entity>s.razor (list) + <Entity>Edit.razor (page) or <Entity>Dialog.razor (small forms)
+src/Scouts.Client/Resources/          en.json / ar.json (embedded translations)
+src/Scouts.Client/Services/           UiStateService (language/theme), ApiClient, PermissionService, AuthServices, JsonStringLocalizer
+```
+
+## Before you finish a task
+- `dotnet build Scouts.sln` with 0 errors and no new MUD0002 warnings; `dotnet test`.
+- Both languages: switch language on the page you changed – everything must change instantly, layout must look right in Arabic.
+- Update the relevant `docs/*.md` if you changed a rule, endpoint or pattern.

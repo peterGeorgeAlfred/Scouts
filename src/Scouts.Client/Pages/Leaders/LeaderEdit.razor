@@ -1,0 +1,201 @@
+@page "/leaders/new"
+@page "/leaders/{Id:int}"
+@attribute [Authorize]
+@* Create / edit a leader.
+   1) Details (create also makes a sign-in account with the temporary password).
+   2) After saving: documents (photo, birth certificate) and ASSIGNMENTS.
+      Assigning a leader to a sector (قطاع) or team (فرقة) immediately lets them manage it: members, meetings, attendance...
+      (rules: docs/PERMISSIONS.md, enforced by ScopeAccessService in the API). *@
+
+<PageHeader Title="@T(Id is null ? "AddLeader" : "EditLeader")">
+    <MudButton Variant="Variant.Text" StartIcon="@(Ui.IsRtl ? Icons.Material.Filled.ArrowForward : Icons.Material.Filled.ArrowBack)" Href="leaders">@T("Back")</MudButton>
+</PageHeader>
+
+@if (_loadFailed) { <MudAlert Severity="Severity.Error">@T("LoadFailed")</MudAlert> }
+else if (_loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+else
+{
+    <MudPaper Class="pa-4 mb-4 section-card" Elevation="1">
+        <MudText Typo="Typo.h6" Class="mb-3">@T("Details")</MudText>
+        <MudGrid>
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.FullNameAr" Label="@T("ArabicFullName")" Required="true" RequiredError="@T("Required")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.FullNameEn" Label="@T("EnglishFullName")" Required="true" RequiredError="@T("Required")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.Email" Label="@T("Email")" Required="true" RequiredError="@T("Required")" InputType="InputType.Email" Variant="Variant.Outlined" Class="ltr-input" /></MudItem>
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.Mobile" Label="@T("Mobile")" Required="true" RequiredError="@T("Required")" InputType="InputType.Telephone" Variant="Variant.Outlined" Class="ltr-input" /></MudItem>
+            <MudItem xs="12" md="4">
+                <MudSelect T="int" ToStringFunc="@Text(_lookups?.Genders, x => x.Id, x => N(x.NameAr, x.NameEn))" @bind-Value="_r.GenderId" Label="@T("Gender")" Required="true" Variant="Variant.Outlined">
+                    @foreach (var x in _lookups?.Genders ?? []) { <MudSelectItem T="int" Value="@x.Id">@N(x.NameAr, x.NameEn)</MudSelectItem> }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" md="4"><MudDatePicker @bind-Date="_birth" Label="@T("BirthDate")" Required="true" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" md="4"><MudDatePicker @bind-Date="_join" Label="@T("JoinDate")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.NationalId" Label="@T("NationalId")" Variant="Variant.Outlined" Class="ltr-input" /></MudItem>
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.Address" Label="@T("Address")" Variant="Variant.Outlined" /></MudItem>
+            @if (Id is null)
+            {
+                <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.TemporaryPassword" Label="@T("TemporaryPassword")" HelperText="@T("PasswordHelp")" Required="true" InputType="InputType.Password" Variant="Variant.Outlined" /></MudItem>
+            }
+        </MudGrid>
+        <div class="d-flex gap-2 mt-4 flex-wrap">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Save" Disabled="_saving">@T("Save")</MudButton>
+            <MudButton Variant="Variant.Text" Href="leaders">@T("Cancel")</MudButton>
+        </div>
+    </MudPaper>
+
+    @if (_leader is null)
+    {
+        <MudAlert Severity="Severity.Info">@T("SaveFirst")</MudAlert>
+    }
+    else
+    {
+        <MudGrid>
+            <MudItem xs="12" md="4">
+                <MudPaper Class="pa-4 section-card" Elevation="1">
+                    <MudText Typo="Typo.h6" Class="mb-3">@T("Documents")</MudText>
+                    <PersonCell ImageUrl="@_leader.ProfileImageUrl" Name="@N(_leader.FullNameAr, _leader.FullNameEn)" Size="Size.Large" />
+                    <div class="upload-row mt-3">
+                        <label class="upload-button">@T("ProfilePhoto")<InputFile OnChange="@(e => Upload(e, false))" accept="image/*" /></label>
+                        <label class="upload-button">@T("BirthCertificate")<InputFile OnChange="@(e => Upload(e, true))" accept="image/*,.pdf" /></label>
+                        @if (!string.IsNullOrWhiteSpace(_leader.BirthCertificateUrl))
+                        {
+                            <MudLink Href="@Api.FileUrl(_leader.BirthCertificateUrl)" Target="_blank">@T("ViewFile")</MudLink>
+                        }
+                    </div>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" md="8">
+                <MudPaper Class="pa-4 section-card" Elevation="1">
+                    <MudText Typo="Typo.h6" Class="mb-3">@T("Assignments")</MudText>
+                    @if (_leader.Assignments.Count == 0) { <MudText Color="Color.Secondary" Class="mb-3">@T("NoAssignments")</MudText> }
+                    @foreach (var a in _leader.Assignments)
+                    {
+                        <div class="team-line">
+                            <MudChip T="string" Size="Size.Small" Color="Color.Info">@T($"Scope_{a.ScopeType}")</MudChip>
+                            <span>@N(a.PositionAr, a.PositionEn) – <b>@N(a.ScopeNameAr, a.ScopeNameEn)</b></span>
+                            <MudSpacer />
+                            <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" Color="Color.Error" OnClick="() => Unassign(a)" aria-label="@T("Remove")" />
+                        </div>
+                    }
+                    @if (P.CanAssignLeaders)
+                    {
+                        <MudGrid Class="mt-2">
+                            <MudItem xs="12" sm="4">
+                                <MudSelect T="ScopeType" Value="_assign.ScopeType" ValueChanged="ScopeTypeChanged" Label="@T("Scope")" Variant="Variant.Outlined" Margin="Margin.Dense">
+                                    @foreach (var s in Enum.GetValues<ScopeType>()) { <MudSelectItem T="ScopeType" Value="@s">@T($"Scope_{s}")</MudSelectItem> }
+                                </MudSelect>
+                            </MudItem>
+                            <MudItem xs="12" sm="4">
+                                <MudSelect T="int" ToStringFunc="@Text(ScopeOptions(), x => x.Id, x => x.Name)" @bind-Value="_assign.ScopeId" Label="@T("ScopeItem")" Variant="Variant.Outlined" Margin="Margin.Dense">
+                                    @foreach (var x in ScopeOptions()) { <MudSelectItem T="int" Value="@x.Id">@x.Name</MudSelectItem> }
+                                </MudSelect>
+                            </MudItem>
+                            <MudItem xs="12" sm="4">
+                                <MudSelect T="int" ToStringFunc="@Text(Positions(), x => x.Id, x => N(x.NameAr, x.NameEn))" @bind-Value="_assign.LeadershipPositionId" Label="@T("Position")" Variant="Variant.Outlined" Margin="Margin.Dense">
+                                    @foreach (var x in Positions()) { <MudSelectItem T="int" Value="@x.Id">@N(x.NameAr, x.NameEn)</MudSelectItem> }
+                                </MudSelect>
+                            </MudItem>
+                        </MudGrid>
+                        <MudButton Class="mt-3" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.AssignmentInd" OnClick="Assign">@T("Assign")</MudButton>
+                    }
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    }
+}
+
+@code {
+    [Parameter] public int? Id { get; set; }
+    private LeaderRequest _r = new();
+    private LeaderDto? _leader;
+    private LeaderAssignmentRequest _assign = new() { ScopeType = ScopeType.Team };
+    private DateTime? _birth = DateTime.Today.AddYears(-25), _join = DateTime.Today;
+    private LookupsDto? _lookups;
+    private StructureDto? _structure;
+    private bool _loading = true, _loadFailed, _saving;
+
+    // OnParametersSetAsync (not OnInitialized): after create we navigate /leaders/new -> /leaders/{id} and Blazor reuses this component.
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            _loading = true;
+            _lookups = await Api.GetLookupsAsync();
+            _structure ??= await Api.GetStructureAsync();
+            if (Id is int id) await LoadLeader(id);
+        }
+        catch (Exception) { _loadFailed = true; }
+        _loading = false;
+    }
+
+    private async Task LoadLeader(int id)
+    {
+        _leader = await Api.GetAsync<LeaderDto>($"api/leaders/{id}") ?? throw new InvalidOperationException();
+        _r = new LeaderRequest { FullNameAr = _leader.FullNameAr, FullNameEn = _leader.FullNameEn, Email = _leader.Email ?? "", Mobile = _leader.Mobile, GenderId = _leader.GenderId, NationalId = _leader.NationalId, Address = _leader.Address };
+        _birth = _leader.BirthDate == default ? null : _leader.BirthDate.ToDateTime(TimeOnly.MinValue);
+        _join = _leader.JoinDate == default ? null : _leader.JoinDate.ToDateTime(TimeOnly.MinValue);
+    }
+
+    private async Task Save()
+    {
+        if (!Require((string.IsNullOrWhiteSpace(_r.FullNameAr), "ArabicFullName"), (string.IsNullOrWhiteSpace(_r.FullNameEn), "EnglishFullName"),
+                     (string.IsNullOrWhiteSpace(_r.Email), "Email"), (string.IsNullOrWhiteSpace(_r.Mobile), "Mobile"), (_r.GenderId <= 0, "Gender"),
+                     (_birth is null, "BirthDate"), (Id is null && string.IsNullOrWhiteSpace(_r.TemporaryPassword), "TemporaryPassword"))) return;
+        if (Id is null && _r.TemporaryPassword!.Length < 12) { Snackbar.Add(T("PasswordTooShort"), Severity.Warning); return; }
+        _r.BirthDate = DateOnly.FromDateTime(_birth!.Value);
+        _r.JoinDate = DateOnly.FromDateTime(_join ?? DateTime.Today);
+        _saving = true;
+        try
+        {
+            if (Id is int id) { if (await SendAsync(() => Api.PutAsync($"api/leaders/{id}", _r))) await LoadLeader(id); return; }
+            using var response = await Api.PostAsync("api/leaders", _r);
+            if (!response.IsSuccessStatusCode) { Snackbar.Add(await ApiErrors.ReadAsync(response), Severity.Error); return; }
+            Snackbar.Add(T("Saved"), Severity.Success);
+            var newId = await response.Content.ReadFromJsonAsync<int>();
+            Nav.NavigateTo($"leaders/{newId}"); // stay on the leader to add assignments
+        }
+        catch (Exception) { Snackbar.Add(T("LoadFailed"), Severity.Error); }
+        finally { _saving = false; }
+    }
+
+    // Scope pickers only list scopes the user can assign on (Leader position covering it).
+    private IEnumerable<(int Id, string Name)> ScopeOptions()
+    {
+        var groups = _structure?.Groups ?? [];
+        return _assign.ScopeType switch
+        {
+            ScopeType.Group => groups.Where(g => P.IsSuperAdmin || P.LeadGroupIds.Contains(g.Id)).Select(g => (g.Id, N(g.NameAr, g.NameEn))),
+            ScopeType.Sector => groups.SelectMany(g => g.Sectors).Where(s => P.IsSuperAdmin || P.LeadSectorIds.Contains(s.Id)).Select(s => (s.Id, N(s.NameAr, s.NameEn))),
+            _ => groups.SelectMany(g => g.Sectors).SelectMany(s => s.Teams.Select(t => (s, t))).Where(x => P.IsSuperAdmin || P.LeadTeamIds.Contains(x.t.Id))
+                       .Select(x => (x.t.Id, $"{N(x.s.NameAr, x.s.NameEn)} / {N(x.t.NameAr, x.t.NameEn)}"))
+        };
+    }
+
+    // Seeded positions: SortOrder 1-2 group, 3-4 sector, 5-6 team (DatabaseSeeder).
+    private IEnumerable<LookupDto> Positions() => (_lookups?.LeadershipPositions ?? []).Where(x => x.SortOrder switch
+    {
+        1 or 2 => _assign.ScopeType == ScopeType.Group,
+        3 or 4 => _assign.ScopeType == ScopeType.Sector,
+        _ => _assign.ScopeType == ScopeType.Team
+    });
+
+    private void ScopeTypeChanged(ScopeType type) { _assign.ScopeType = type; _assign.ScopeId = 0; _assign.LeadershipPositionId = 0; }
+
+    private async Task Assign()
+    {
+        if (!Require((_assign.ScopeId <= 0, "ScopeItem"), (_assign.LeadershipPositionId <= 0, "Position"))) return;
+        _assign.LeaderId = _leader!.Id;
+        if (await SendAsync(() => Api.PostAsync("api/leaders/assignments", _assign))) { await LoadLeader(_leader.Id); Perms.Reset(); await Perms.EnsureLoadedAsync(); }
+    }
+
+    private async Task Unassign(LeaderAssignmentDto a)
+    {
+        if (!await ConfirmDeleteAsync($"{N(a.PositionAr, a.PositionEn)} – {N(a.ScopeNameAr, a.ScopeNameEn)}")) return;
+        if (await SendAsync(() => Api.DeleteAsync($"api/leaders/assignments/{a.Id}"), "Deleted")) { await LoadLeader(_leader!.Id); Perms.Reset(); await Perms.EnsureLoadedAsync(); }
+    }
+
+    private async Task Upload(InputFileChangeEventArgs e, bool certificate)
+    {
+        if (e.File.Size > 5 * 1024 * 1024) { Snackbar.Add(T("FileTooLarge"), Severity.Warning); return; }
+        if (await SendAsync(() => Api.UploadAsync($"api/leaders/{_leader!.Id}/{(certificate ? "birth-certificate" : "profile-image")}", e.File))) await LoadLeader(_leader!.Id);
+    }
+}

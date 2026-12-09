@@ -1,0 +1,68 @@
+@page "/teams"
+@attribute [Authorize]
+@* Teams (فرق) list: filter by sector, search, paging, create/edit (dialog), delete.
+   Create/delete need the parent sector in scope; a team leader can edit their own team. *@
+
+<PageHeader Title="@T("Teams")" Subtitle="@T("TeamsSubtitle")">
+    @if (P.CanCreateTeams)
+    {
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => Edit(null)">@T("AddTeam")</MudButton>
+    }
+</PageHeader>
+
+<PagedTable @ref="_table" TItem="TeamListDto" Load="@(q => Api.PagedAsync<TeamListDto>("api/teams", q, ("sectorId", SectorId)))">
+    <Filters>
+        <MudSelect T="int?" Value="SectorId" ValueChanged="SectorChanged" Label="@T("Sector")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="filter-select">
+            @foreach (var s in _structure?.Groups.SelectMany(g => g.Sectors) ?? []) { <MudSelectItem T="int?" Value="@s.Id">@N(s.NameAr, s.NameEn)</MudSelectItem> }
+        </MudSelect>
+    </Filters>
+    <Header>
+        <MudTh>@T("Name")</MudTh>
+        <MudTh>@T("Sector")</MudTh>
+        <MudTh>@T("AllowedGrades")</MudTh>
+        <MudTh>@T("MemberCount")</MudTh>
+        <MudTh></MudTh>
+    </Header>
+    <Row>
+        <MudTd DataLabel="@T("Name")"><span class="team-dot" style="background:@context.Color"></span>@N(context.NameAr, context.NameEn)</MudTd>
+        <MudTd DataLabel="@T("Sector")">@N(context.SectorNameAr, context.SectorNameEn)</MudTd>
+        <MudTd DataLabel="@T("AllowedGrades")">@GradeNames(context.GradeIds)</MudTd>
+        <MudTd DataLabel="@T("MemberCount")"><MudLink Href="@($"members?teamId={context.Id}")">@context.MemberCount</MudLink></MudTd>
+        <MudTd>
+            <RowActions OnEdit="() => Edit(context)" OnDelete="() => Delete(context)" CanDelete="P.CanManageSector(context.SectorId)">
+                <MudTooltip Text="@T("Meetings")"><MudIconButton Icon="@Icons.Material.Filled.EventAvailable" Size="Size.Small" Href="@($"meetings?teamId={context.Id}")" /></MudTooltip>
+            </RowActions>
+        </MudTd>
+    </Row>
+</PagedTable>
+
+@code {
+    [SupplyParameterFromQuery] public int? SectorId { get; set; }
+    private PagedTable<TeamListDto>? _table;
+    private StructureDto? _structure;
+    private LookupsDto? _lookups;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _structure = await ApiErrors.TryLoadAsync(Api.GetStructureAsync);
+        _lookups = await ApiErrors.TryLoadAsync(Api.GetLookupsAsync);
+    }
+
+    private string GradeNames(IReadOnlyList<int> ids) =>
+        string.Join("، ", (_lookups?.AcademicGrades ?? []).Where(g => ids.Contains(g.Id)).Select(g => N(g.NameAr, g.NameEn)));
+
+    private async Task SectorChanged(int? id) { SectorId = id; await _table!.ReloadAsync(); }
+
+    private async Task Edit(TeamListDto? item)
+    {
+        var parameters = new DialogParameters<TeamDialog> { { x => x.Item, item }, { x => x.DefaultSectorId, SectorId } };
+        var dialog = await Dialogs.ShowAsync<TeamDialog>(T(item is null ? "AddTeam" : "EditTeam"), parameters);
+        if (await dialog.Result is { Canceled: false }) await _table!.ReloadAsync();
+    }
+
+    private async Task Delete(TeamListDto item)
+    {
+        if (!await ConfirmDeleteAsync(N(item.NameAr, item.NameEn))) return;
+        if (await SendAsync(() => Api.DeleteAsync($"api/teams/{item.Id}"), "Deleted")) await _table!.ReloadAsync();
+    }
+}

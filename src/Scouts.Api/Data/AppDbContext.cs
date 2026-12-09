@@ -221,7 +221,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
         //    deleting a meeting deletes its attendance records
         builder.Entity<AttendanceRecord>()
             .HasOne(a => a.Meeting)
-            .WithMany()
+            // Must point at Meeting.Attendance. A bare WithMany() makes EF add a 2nd shadow FK (MeetingId1)
+            // and Meeting.Attendance counts are then always 0. (Old DBs keep an unused nullable MeetingId1 column - harmless.)
+            .WithMany(m => m.Attendance)
             .HasForeignKey(a => a.MeetingId)
             .OnDelete(DeleteBehavior.Cascade);
 

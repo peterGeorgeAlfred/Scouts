@@ -1,46 +1,52 @@
-using Microsoft.AspNetCore.Components.Forms;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Components.Forms;
 using Scouts.Shared;
 
 namespace Scouts.Client.Services;
 
+/// <summary>
+/// Thin typed wrapper over HttpClient (bearer token added by AuthHeaderHandler).
+/// Generic helpers cover CRUD for every entity:
+///   PagedAsync&lt;T&gt;("api/members", query, ("teamId", 5))   GET list (page/search + extra filters)
+///   GetAsync&lt;T&gt;("api/members/5")                          GET one
+///   PostAsync / PutAsync / DeleteAsync                      return HttpResponseMessage (check with AppComponentBase.SendAsync)
+/// </summary>
 public sealed class ApiClient(HttpClient http)
 {
     public string? FileUrl(string? path) => string.IsNullOrWhiteSpace(path) ? null : new Uri(http.BaseAddress!, path.TrimStart('/')).ToString();
+
+    // ---- generic CRUD -------------------------------------------------------------------------
+    public Task<PagedResult<T>?> PagedAsync<T>(string url, PagedQuery q, params (string Name, object? Value)[] filters)
+    {
+        var parts = new List<string> { $"page={q.Page}", $"pageSize={q.PageSize}" };
+        if (!string.IsNullOrWhiteSpace(q.Search)) parts.Add($"search={Uri.EscapeDataString(q.Search.Trim())}");
+        parts.AddRange(filters.Where(f => f.Value is not null).Select(f => $"{f.Name}={Uri.EscapeDataString(Convert.ToString(f.Value, System.Globalization.CultureInfo.InvariantCulture)!)}"));
+        return http.GetFromJsonAsync<PagedResult<T>>($"{url}?{string.Join('&', parts)}");
+    }
+    public Task<T?> GetAsync<T>(string url) => http.GetFromJsonAsync<T>(url);
+    public Task<HttpResponseMessage> PostAsync<T>(string url, T body) => http.PostAsJsonAsync(url, body);
+    public Task<HttpResponseMessage> PutAsync<T>(string url, T body) => http.PutAsJsonAsync(url, body);
+    public Task<HttpResponseMessage> DeleteAsync(string url) => http.DeleteAsync(url);
+
+    // ---- cached lookups (rarely change) ---------------------------------------------------------
+    private LookupsDto? _lookups;
+    public async Task<LookupsDto> GetLookupsAsync() => _lookups ??= await http.GetFromJsonAsync<LookupsDto>("api/lookups") ?? new LookupsDto([], [], []);
+    /// <summary>Scoped tree for team/sector dropdowns. Not cached: changes when structure is edited.</summary>
+    public async Task<StructureDto> GetStructureAsync() => await http.GetFromJsonAsync<StructureDto>("api/structure") ?? new StructureDto([]);
+
+    // ---- specific endpoints -----------------------------------------------------------------------
     public Task<CurrentProfileDto?> GetProfileAsync() => http.GetFromJsonAsync<CurrentProfileDto>("api/auth/profile");
-    public async Task<HttpResponseMessage> UploadOwnFileAsync(IBrowserFile file, bool certificate)
-    {
-        using var content = new MultipartFormDataContent();
-        content.Add(new StreamContent(file.OpenReadStream(5 * 1024 * 1024)), "file", file.Name);
-        return await http.PostAsync($"api/auth/profile/{(certificate ? "birth-certificate" : "image")}", content);
-    }
     public Task<DashboardDto?> GetDashboardAsync() => http.GetFromJsonAsync<DashboardDto>("api/dashboard");
-    public Task<StructureDto?> GetStructureAsync() => http.GetFromJsonAsync<StructureDto>("api/structure");
-    public Task<LookupsDto?> GetLookupsAsync() => http.GetFromJsonAsync<LookupsDto>("api/lookups");
-    public Task<List<MemberDto>?> GetMembersAsync(int? teamId = null) => http.GetFromJsonAsync<List<MemberDto>>(teamId.HasValue ? $"api/members?teamId={teamId}" : "api/members");
-    public Task<List<LeaderDto>?> GetLeadersAsync() => http.GetFromJsonAsync<List<LeaderDto>>("api/leaders");
-    public async Task<HttpResponseMessage> CreateLeaderAsync(LeaderRequest request) => await http.PostAsJsonAsync("api/leaders", request);
-    public async Task<HttpResponseMessage> AssignLeaderAsync(LeaderAssignmentRequest request) => await http.PostAsJsonAsync("api/leaders/assignments", request);
-    public Task<List<MeetingDto>?> GetMeetingsAsync(int? teamId = null) => http.GetFromJsonAsync<List<MeetingDto>>(teamId.HasValue ? $"api/meetings?teamId={teamId}" : "api/meetings");
-    public Task<List<AttendanceDto>?> GetAttendanceAsync(int meetingId) => http.GetFromJsonAsync<List<AttendanceDto>>($"api/meetings/{meetingId}/attendance");
     public Task<List<PromotionPreviewDto>?> GetPromotionPreviewAsync(int? teamId = null) => http.GetFromJsonAsync<List<PromotionPreviewDto>>(teamId.HasValue ? $"api/promotions/preview?teamId={teamId}" : "api/promotions/preview");
-    public async Task<HttpResponseMessage> CreateMemberAsync(MemberRequest request) => await http.PostAsJsonAsync("api/members", request);
-    public async Task<HttpResponseMessage> UploadMemberImageAsync(int memberId, IBrowserFile file)
+    public Task<HttpResponseMessage> ExecutePromotionAsync(PromotionRunRequest request) => http.PostAsJsonAsync("api/promotions/execute", request);
+    public Task<List<AttendanceDto>?> GetAttendanceAsync(int meetingId) => http.GetFromJsonAsync<List<AttendanceDto>>($"api/meetings/{meetingId}/attendance");
+    public Task<HttpResponseMessage> SaveAttendanceAsync(int meetingId, IEnumerable<AttendanceRequest> rows) => http.PutAsJsonAsync($"api/meetings/{meetingId}/attendance", rows);
+
+    /// <summary>Uploads one file as multipart "file". Max 5 MB (API limit too).</summary>
+    public async Task<HttpResponseMessage> UploadAsync(string url, IBrowserFile file)
     {
         using var content = new MultipartFormDataContent();
         content.Add(new StreamContent(file.OpenReadStream(5 * 1024 * 1024)), "file", file.Name);
-        return await http.PostAsync($"api/members/{memberId}/profile-image", content);
+        return await http.PostAsync(url, content);
     }
-    public async Task<HttpResponseMessage> UploadLeaderFileAsync(int leaderId, IBrowserFile file, bool certificate)
-    {
-        using var content = new MultipartFormDataContent();
-        content.Add(new StreamContent(file.OpenReadStream(5 * 1024 * 1024)), "file", file.Name);
-        return await http.PostAsync($"api/leaders/{leaderId}/{(certificate ? "birth-certificate" : "profile-image")}", content);
-    }
-    public async Task<HttpResponseMessage> CreateMeetingAsync(MeetingRequest request) => await http.PostAsJsonAsync("api/meetings", request);
-    public async Task<HttpResponseMessage> SaveAttendanceAsync(int meetingId, IEnumerable<AttendanceRequest> rows) => await http.PutAsJsonAsync($"api/meetings/{meetingId}/attendance", rows);
-    public async Task<HttpResponseMessage> ExecutePromotionAsync(PromotionRunRequest request) => await http.PostAsJsonAsync("api/promotions/execute", request);
-    public async Task<HttpResponseMessage> CreateGroupAsync(GroupRequest request) => await http.PostAsJsonAsync("api/structure/groups", request);
-    public async Task<HttpResponseMessage> CreateSectorAsync(SectorRequest request) => await http.PostAsJsonAsync("api/structure/sectors", request);
-    public async Task<HttpResponseMessage> CreateTeamAsync(TeamRequest request) => await http.PostAsJsonAsync("api/structure/teams", request);
 }

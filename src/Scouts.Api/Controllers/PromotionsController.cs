@@ -7,12 +7,14 @@ using Scouts.Shared;
 
 namespace Scouts.Api.Controllers;
 
-[ApiController, Route("api/promotions"), Authorize(Roles = AppRoles.SuperAdmin + "," + AppRoles.GroupLeader + "," + AppRoles.SectorLeader)]
+// Scope-based: needs to manage at least one sector (sector/group leaders + assistants) or SuperAdmin.
+[ApiController, Route("api/promotions"), Authorize]
 public sealed class PromotionsController(AppDbContext db, ScopeAccessService access) : ControllerBase
 {
     [HttpGet("preview")]
     public async Task<ActionResult<IReadOnlyList<PromotionPreviewDto>>> Preview([FromQuery] int? groupId, [FromQuery] int? sectorId, [FromQuery] int? teamId, CancellationToken ct)
     {
+        if (!(await access.GetAsync(ct)).CanCreateTeams) return Forbid();
         var allowed = await access.GetAllowedTeamIdsAsync(ct);
         var query = db.Members.AsNoTracking().Where(x => x.Status == MemberStatus.Active && allowed.Contains(x.TeamId));
         if (teamId.HasValue) query = query.Where(x => x.TeamId == teamId);
@@ -39,6 +41,7 @@ public sealed class PromotionsController(AppDbContext db, ScopeAccessService acc
     public async Task<ActionResult<PromotionResultDto>> Execute(PromotionRunRequest request, CancellationToken ct)
     {
         if (request.MemberIds.Count == 0) return BadRequest("Select at least one member from the preview.");
+        if (!(await access.GetAsync(ct)).CanCreateTeams) return Forbid();
         var allowed = await access.GetAllowedTeamIdsAsync(ct);
         var members = await db.Members.Include(x => x.AcademicGrade).Include(x => x.Team).Where(x => request.MemberIds.Contains(x.Id) && x.Status == MemberStatus.Active).ToListAsync(ct);
         if (members.Any(x => !allowed.Contains(x.TeamId))) return Forbid();

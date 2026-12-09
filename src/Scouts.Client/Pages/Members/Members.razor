@@ -1,0 +1,75 @@
+@page "/members"
+@attribute [Authorize]
+@* Members list: filter by team/status, search (name, mobile, national id), paging, edit page, delete, quick photo upload.
+   Any leader whose scope contains the team can do all of this. Delete archives members that have history (API decides). *@
+
+<PageHeader Title="@T("Members")" Subtitle="@T("MembersSubtitle")">
+    @if (P.CanWorkWithMembers)
+    {
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd" Href="@($"members/new{(TeamId is null ? "" : $"?teamId={TeamId}")}")">@T("AddMember")</MudButton>
+    }
+</PageHeader>
+
+<PagedTable @ref="_table" TItem="MemberDto" Load="@(q => Api.PagedAsync<MemberDto>("api/members", q, ("teamId", TeamId), ("status", _status)))">
+    <Filters>
+        <TeamSelect Value="TeamId" ValueChanged="TeamChanged" Label="@T("FilterByTeam")" Clearable="true" Margin="Margin.Dense" Class="filter-select" />
+        <MudSelect T="MemberStatus?" Value="_status" ValueChanged="StatusChanged" Label="@T("Status")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="filter-select">
+            @foreach (var s in Enum.GetValues<MemberStatus>()) { <MudSelectItem T="MemberStatus?" Value="@s">@T($"Status_{s}")</MudSelectItem> }
+        </MudSelect>
+    </Filters>
+    <Header>
+        <MudTh>@T("Member")</MudTh>
+        <MudTh>@T("Team")</MudTh>
+        <MudTh>@T("Mobile")</MudTh>
+        <MudTh>@T("AcademicGrade")</MudTh>
+        <MudTh>@T("Status")</MudTh>
+        <MudTh></MudTh>
+    </Header>
+    <Row>
+        <MudTd DataLabel="@T("Member")"><PersonCell ImageUrl="@context.ProfileImageUrl" Name="@N(context.FullNameAr, context.FullNameEn)" /></MudTd>
+        <MudTd DataLabel="@T("Team")">@N(context.TeamNameAr, context.TeamNameEn)</MudTd>
+        <MudTd DataLabel="@T("Mobile")"><span dir="ltr">@context.Mobile</span></MudTd>
+        <MudTd DataLabel="@T("AcademicGrade")">@N(context.AcademicGradeAr, context.AcademicGradeEn)</MudTd>
+        <MudTd DataLabel="@T("Status")"><MudChip T="string" Size="Size.Small" Color="@(context.Status == MemberStatus.Active ? Color.Success : Color.Default)">@T($"Status_{context.Status}")</MudChip></MudTd>
+        <MudTd>
+            <RowActions OnEdit="@(() => Nav.NavigateTo($"members/{context.Id}"))" OnDelete="() => Delete(context)">
+                <MudTooltip Text="@T("ProfilePhoto")">
+                    <label class="upload-icon">
+                        <MudIcon Icon="@Icons.Material.Filled.PhotoCamera" Size="Size.Small" />
+                        <InputFile OnChange="@(e => Upload(context.Id, e))" accept="image/png,image/jpeg,image/webp" aria-label="@T("ProfilePhoto")" />
+                    </label>
+                </MudTooltip>
+            </RowActions>
+        </MudTd>
+    </Row>
+</PagedTable>
+
+@code {
+    [SupplyParameterFromQuery] public int? TeamId { get; set; }
+    private MemberStatus? _status = MemberStatus.Active;
+    private PagedTable<MemberDto>? _table;
+
+    private async Task TeamChanged(int? id) { TeamId = id; await _table!.ReloadAsync(); }
+    private async Task StatusChanged(MemberStatus? s) { _status = s; await _table!.ReloadAsync(); }
+
+    private async Task Delete(MemberDto m)
+    {
+        if (!await ConfirmDeleteAsync(N(m.FullNameAr, m.FullNameEn))) return;
+        try
+        {
+            using var response = await Api.DeleteAsync($"api/members/{m.Id}");
+            if (!response.IsSuccessStatusCode) { Snackbar.Add(await ApiErrors.ReadAsync(response), Severity.Error); return; }
+            // 200 + "archived" = member had history and was set to Inactive instead of deleted.
+            var archived = response.StatusCode == System.Net.HttpStatusCode.OK;
+            Snackbar.Add(T(archived ? "Archived" : "Deleted"), archived ? Severity.Info : Severity.Success);
+            await _table!.ReloadAsync();
+        }
+        catch (Exception) { Snackbar.Add(T("LoadFailed"), Severity.Error); }
+    }
+
+    private async Task Upload(int id, InputFileChangeEventArgs e)
+    {
+        if (e.File.Size > 5 * 1024 * 1024) { Snackbar.Add(T("FileTooLarge"), Severity.Warning); return; }
+        if (await SendAsync(() => Api.UploadAsync($"api/members/{id}/profile-image", e.File))) await _table!.ReloadAsync();
+    }
+}

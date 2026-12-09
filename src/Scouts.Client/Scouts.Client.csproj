@@ -8,9 +8,16 @@
   </ItemGroup>
   <PropertyGroup>
     <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- Needed so ar-EG culture (dates/numbers) works after switching language at runtime. -->
+    <BlazorWebAssemblyLoadAllGlobalizationData>true</BlazorWebAssemblyLoadAllGlobalizationData>
     <ServiceWorkerAssetsManifest>service-worker-assets.js</ServiceWorkerAssetsManifest>
   </PropertyGroup>
   <ItemGroup>
     <ServiceWorker Include="wwwroot\service-worker.js" PublishedContent="wwwroot\service-worker.published.js" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Translations are embedded in the DLL (see Services/UiStateService.cs). -->
+    <EmbeddedResource Include="Resources/*.json" />
+    <Content Remove="Resources/*.json" />
   </ItemGroup>
 </Project>

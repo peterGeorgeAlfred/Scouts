@@ -1,0 +1,60 @@
+@page "/meetings"
+@attribute [Authorize]
+@* Meetings list: filter by team, search lessons/notes, paging, edit page, attendance page, delete. *@
+
+<PageHeader Title="@T("Meetings")" Subtitle="@T("MeetingsSubtitle")">
+    @if (P.CanWorkWithMembers)
+    {
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Href="@($"meetings/new{(TeamId is null ? "" : $"?teamId={TeamId}")}")">@T("NewMeeting")</MudButton>
+    }
+</PageHeader>
+
+<PagedTable @ref="_table" TItem="MeetingDto" Load="@(q => Api.PagedAsync<MeetingDto>("api/meetings", q, ("teamId", TeamId)))">
+    <Filters>
+        <TeamSelect Value="TeamId" ValueChanged="TeamChanged" Label="@T("FilterByTeam")" Clearable="true" Margin="Margin.Dense" Class="filter-select" />
+    </Filters>
+    <Header>
+        <MudTh>@T("Date")</MudTh>
+        <MudTh>@T("Team")</MudTh>
+        <MudTh>@T("Lessons")</MudTh>
+        <MudTh>@T("Attendance")</MudTh>
+        <MudTh>@T("Collected")</MudTh>
+        <MudTh></MudTh>
+    </Header>
+    <Row>
+        <MudTd DataLabel="@T("Date")">@context.Date.ToString("d") <span class="muted">@context.StartTime.ToString("t")</span></MudTd>
+        <MudTd DataLabel="@T("Team")">@N(context.TeamNameAr, context.TeamNameEn)</MudTd>
+        <MudTd DataLabel="@T("Lessons")">
+            <div class="chip-list">
+                @foreach (var (key, text) in new[] { ("Scout", context.ScoutLesson), ("Religious", context.ReligiousLesson), ("Cultural", context.CulturalLesson) })
+                {
+                    <MudTooltip Text="@text" Disabled="string.IsNullOrWhiteSpace(text)">
+                        <MudChip T="string" Size="Size.Small" Variant="@(string.IsNullOrWhiteSpace(text) ? Variant.Outlined : Variant.Filled)">@T(key)</MudChip>
+                    </MudTooltip>
+                }
+            </div>
+        </MudTd>
+        <MudTd DataLabel="@T("Attendance")">
+            <span class="present" title="@T("Present")">@(context.PresentCount + context.LateCount)</span> / <span class="absent" title="@T("Absent")">@context.AbsentCount</span>
+        </MudTd>
+        <MudTd DataLabel="@T("Collected")">@context.AmountCollected.ToString("N2")</MudTd>
+        <MudTd>
+            <RowActions OnEdit="@(() => Nav.NavigateTo($"meetings/{context.Id}"))" OnDelete="() => Delete(context)">
+                <MudTooltip Text="@T("TakeAttendance")"><MudIconButton Icon="@Icons.Material.Filled.FactCheck" Size="Size.Small" Color="Color.Success" Href="@($"meetings/{context.Id}/attendance")" aria-label="@T("TakeAttendance")" /></MudTooltip>
+            </RowActions>
+        </MudTd>
+    </Row>
+</PagedTable>
+
+@code {
+    [SupplyParameterFromQuery] public int? TeamId { get; set; }
+    private PagedTable<MeetingDto>? _table;
+
+    private async Task TeamChanged(int? id) { TeamId = id; await _table!.ReloadAsync(); }
+
+    private async Task Delete(MeetingDto m)
+    {
+        if (!await ConfirmDeleteAsync($"{N(m.TeamNameAr, m.TeamNameEn)} {m.Date:d}")) return;
+        if (await SendAsync(() => Api.DeleteAsync($"api/meetings/{m.Id}"), "Deleted")) await _table!.ReloadAsync();
+    }
+}

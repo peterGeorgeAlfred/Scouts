@@ -1,0 +1,67 @@
+@typeparam TItem
+@*
+    Reusable server-side table: search box + optional filters + paging (all done by the API).
+    Usage:
+      <PagedTable @ref="_table" TItem="MemberDto" Load="LoadAsync">
+          <Filters> MudSelect filters; call _table.ReloadAsync() when they change </Filters>
+          <Header> <MudTh>..</MudTh> </Header>
+          <Row> <MudTd DataLabel="..">@context.X</MudTd> </Row>
+      </PagedTable>
+    Load receives a PagedQuery (page/pageSize/search) and returns PagedResult (null = load failed).
+*@
+<MudPaper Class="pa-4 section-card" Elevation="1">
+    <div class="toolbar">
+        <MudTextField T="string" Value="_search" ValueChanged="OnSearch" DebounceInterval="400" Placeholder="@T("Search")"
+                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined"
+                      Margin="Margin.Dense" Clearable="true" Class="search-box" aria-label="@T("Search")" />
+        @Filters
+    </div>
+    @if (_failed)
+    {
+        <div class="state-box">
+            <MudIcon Icon="@Icons.Material.Filled.ErrorOutline" Color="Color.Error" />
+            <MudText>@T("LoadFailed")</MudText>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Refresh" OnClick="ReloadAsync">@T("Retry")</MudButton>
+        </div>
+    }
+    <MudTable @ref="_table" T="TItem" ServerData="ServerData" Hover="true" Breakpoint="Breakpoint.Sm" Loading="_loading"
+              LoadingProgressColor="Color.Primary" RowsPerPage="10" Class="@(_failed ? "d-none" : "")">
+        <HeaderContent>@Header</HeaderContent>
+        <RowTemplate>@Row(context)</RowTemplate>
+        <NoRecordsContent>
+            <div class="state-box"><MudIcon Icon="@Icons.Material.Filled.Inbox" /><MudText>@(string.IsNullOrWhiteSpace(_search) ? T("NoData") : T("NoResults"))</MudText></div>
+        </NoRecordsContent>
+        <PagerContent>
+            <MudTablePager PageSizeOptions="new[] { 10, 25, 50, 100 }" RowsPerPageString="@T("RowsPerPage")" InfoFormat="@T("PagerInfo")" />
+        </PagerContent>
+    </MudTable>
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public Func<PagedQuery, Task<PagedResult<TItem>?>> Load { get; set; } = default!;
+    [Parameter] public RenderFragment? Filters { get; set; }
+    [Parameter] public RenderFragment? Header { get; set; }
+    [Parameter, EditorRequired] public RenderFragment<TItem> Row { get; set; } = default!;
+
+    private MudTable<TItem>? _table;
+    private string? _search;
+    private bool _loading, _failed;
+
+    /// <summary>Re-query the current page (call after create/edit/delete or when a filter changes).</summary>
+    public Task ReloadAsync() => _table?.ReloadServerData() ?? Task.CompletedTask;
+
+    private async Task OnSearch(string? value) { _search = value; await ReloadAsync(); }
+
+    private async Task<TableData<TItem>> ServerData(TableState state, CancellationToken ct)
+    {
+        _loading = true; _failed = false;
+        try
+        {
+            var result = await Load(new PagedQuery { Page = state.Page + 1, PageSize = state.PageSize, Search = _search });
+            if (result is null) { _failed = true; return new TableData<TItem> { Items = [], TotalItems = 0 }; }
+            return new TableData<TItem> { Items = result.Items, TotalItems = result.TotalCount };
+        }
+        catch (Exception) { _failed = true; return new TableData<TItem> { Items = [], TotalItems = 0 }; }
+        finally { _loading = false; }
+    }
+}

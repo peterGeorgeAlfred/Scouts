@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Scouts.Api.Data;
 using Scouts.Api.Services;
@@ -8,24 +8,27 @@ using Scouts.Shared;
 
 namespace Scouts.Api.Controllers;
 
-[ApiController, Route("api/members"), Authorize(Roles = AppRoles.LeadershipRoles)]
+/// <summary>Members CRUD. Any leader/assistant whose scope contains the member's team can do everything here.</summary>
+[ApiController, Route("api/members"), Authorize]
 public sealed class MembersController(AppDbContext db, ScopeAccessService access, FileStorageService files, UserManager<ApplicationUser> users) : ControllerBase
 {
+    /// <param name="status">null = all statuses.</param>
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<MemberDto>>> Get([FromQuery] int? teamId, [FromQuery] bool activeOnly = true, CancellationToken ct = default)
+    public async Task<ActionResult<PagedResult<MemberDto>>> Get([FromQuery] PagedQuery q, [FromQuery] int? teamId, [FromQuery] MemberStatus? status, CancellationToken ct)
     {
         var allowed = await access.GetAllowedTeamIdsAsync(ct);
         if (teamId.HasValue && !allowed.Contains(teamId.Value)) return Forbid();
         var query = db.Members.AsNoTracking().Where(x => allowed.Contains(x.TeamId));
         if (teamId.HasValue) query = query.Where(x => x.TeamId == teamId.Value);
-        if (activeOnly) query = query.Where(x => x.Status == MemberStatus.Active);
-        return await query.OrderBy(x => x.FullNameEn).Select(Map()).ToListAsync(ct);
+        if (status.HasValue) query = query.Where(x => x.Status == status);
+        if (q.Term is { } t) query = query.Where(x => x.FullNameAr.Contains(t) || x.FullNameEn.Contains(t) || x.Mobile.Contains(t) || (x.NationalId != null && x.NationalId.Contains(t)));
+        return await query.OrderBy(x => x.FullNameEn).Select(Mappings.Member).ToPagedAsync(q, ct);
     }
 
     [HttpGet("{id:int}")]
     public async Task<ActionResult<MemberDto>> GetById(int id, CancellationToken ct)
     {
-        var member = await db.Members.AsNoTracking().Where(x => x.Id == id).Select(Map()).SingleOrDefaultAsync(ct);
+        var member = await db.Members.AsNoTracking().Where(x => x.Id == id).Select(Mappings.Member).SingleOrDefaultAsync(ct);
         if (member is null) return NotFound();
         return await access.CanAccessTeamAsync(member.TeamId, ct) ? member : Forbid();
     }
@@ -56,6 +59,7 @@ public sealed class MembersController(AppDbContext db, ScopeAccessService access
         });
     }
 
+    /// <summary>Email/TemporaryPassword are ignored on update (account is created only on Create).</summary>
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, MemberRequest request, CancellationToken ct)
     {
@@ -63,7 +67,31 @@ public sealed class MembersController(AppDbContext db, ScopeAccessService access
         if (entity is null) return NotFound();
         if (!await access.CanAccessTeamAsync(entity.TeamId, ct) || !await access.CanAccessTeamAsync(request.TeamId, ct)) return Forbid();
         var validation = await ValidateReferences(request, ct); if (validation is not null) return BadRequest(validation);
-        Apply(entity, request); await db.SaveChangesAsync(ct); return NoContent();
+        var email = entity.Email;
+        Apply(entity, request);
+        entity.Email = string.IsNullOrWhiteSpace(request.Email) ? email : request.Email.Trim();
+        await db.SaveChangesAsync(ct); return NoContent();
+    }
+
+    /// <summary>
+    /// Hard delete when the member has no history. If attendance or promotion history exists the member is
+    /// archived instead (Status = Inactive) so reports stay correct. Returns 200 + "archived" in that case.
+    /// </summary>
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    {
+        var entity = await db.Members.SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (entity is null) return NotFound();
+        if (!await access.CanAccessTeamAsync(entity.TeamId, ct)) return Forbid();
+        var hasHistory = await db.AttendanceRecords.AnyAsync(x => x.MemberId == id, ct) || await db.MemberGradeHistories.AnyAsync(x => x.MemberId == id, ct)
+                         || await db.Users.AnyAsync(x => x.MemberId == id, ct);
+        if (hasHistory)
+        {
+            entity.Status = MemberStatus.Inactive; await db.SaveChangesAsync(ct);
+            return Ok("archived");
+        }
+        db.Members.Remove(entity); await db.SaveChangesAsync(ct);
+        return NoContent();
     }
 
     [HttpPost("{id:int}/profile-image")]
@@ -93,5 +121,4 @@ public sealed class MembersController(AppDbContext db, ScopeAccessService access
         x.Address = r.Address?.Trim(); x.GuardianName = r.GuardianName?.Trim(); x.GuardianMobile = r.GuardianMobile?.Trim(); x.EmergencyMobile = r.EmergencyMobile?.Trim();
         x.MedicalNotes = r.MedicalNotes?.Trim(); x.Notes = r.Notes?.Trim(); x.Status = r.Status;
     }
-    private static System.Linq.Expressions.Expression<Func<Member, MemberDto>> Map() => x => new MemberDto(x.Id, x.TeamId, x.FullNameAr, x.FullNameEn, x.Mobile, x.BirthDate, x.JoinDate, x.AcademicGradeId, x.AcademicGrade.NameAr, x.AcademicGrade.NameEn, x.GenderId, x.Gender.NameAr, x.Gender.NameEn, x.Status, x.ProfileImagePath, x.Address, x.GuardianName, x.GuardianMobile, x.Notes);
 }

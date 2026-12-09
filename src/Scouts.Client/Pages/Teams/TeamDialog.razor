@@ -1,0 +1,65 @@
+@* Create (Item = null) or edit a team: sector, names, colour, default gender, allowed grades (used by promotions). *@
+<MudDialog>
+    <DialogContent>
+        <MudGrid>
+            <MudItem xs="12" sm="6">
+                <MudSelect T="int" ToStringFunc="@Text(_structure?.Groups.SelectMany(g => g.Sectors), x => x.Id, x => N(x.NameAr, x.NameEn))" @bind-Value="_r.SectorId" Label="@T("Sector")" Variant="Variant.Outlined" Required="true" RequiredError="@T("Required")">
+                    @foreach (var s in (_structure?.Groups.SelectMany(g => g.Sectors) ?? []).Where(s => P.CanManageSector(s.Id) || s.Id == _r.SectorId))
+                    {
+                        <MudSelectItem T="int" Value="@s.Id">@N(s.NameAr, s.NameEn)</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="6"><MudColorPicker @bind-Text="_r.Color" Label="@T("Color")" Variant="Variant.Outlined" ShowAlpha="false" /></MudItem>
+            <MudItem xs="12" sm="6"><MudTextField @bind-Value="_r.NameAr" Label="@T("ArabicName")" Variant="Variant.Outlined" Required="true" RequiredError="@T("Required")" /></MudItem>
+            <MudItem xs="12" sm="6"><MudTextField @bind-Value="_r.NameEn" Label="@T("EnglishName")" Variant="Variant.Outlined" Required="true" RequiredError="@T("Required")" /></MudItem>
+            <MudItem xs="12" sm="6">
+                <MudSelect T="int?" @bind-Value="_r.DefaultGenderId" Label="@T("DefaultGender")" Variant="Variant.Outlined" Clearable="true">
+                    @foreach (var g in _lookups?.Genders ?? []) { <MudSelectItem T="int?" Value="@g.Id">@N(g.NameAr, g.NameEn)</MudSelectItem> }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudSelect T="int" MultiSelection="true" @bind-SelectedValues="_grades" Label="@T("AllowedGrades")" Variant="Variant.Outlined"
+                           MultiSelectionTextFunc="@(_ => string.Join("، ", (_lookups?.AcademicGrades ?? []).Where(g => _grades.Contains(g.Id)).Select(g => N(g.NameAr, g.NameEn))))">
+                    @foreach (var g in _lookups?.AcademicGrades ?? []) { <MudSelectItem T="int" Value="@g.Id">@N(g.NameAr, g.NameEn)</MudSelectItem> }
+                </MudSelect>
+            </MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()">@T("Cancel")</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save" Disabled="_saving">@T("Save")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Parameter] public TeamListDto? Item { get; set; }
+    [Parameter] public int? DefaultSectorId { get; set; }
+    private TeamRequest _r = new();
+    private IReadOnlyCollection<int> _grades = new HashSet<int>();
+    private StructureDto? _structure;
+    private LookupsDto? _lookups;
+    private bool _saving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _r = Item is null
+            ? new TeamRequest { SectorId = DefaultSectorId ?? 0 }
+            : new TeamRequest { SectorId = Item.SectorId, NameAr = Item.NameAr, NameEn = Item.NameEn, Color = Item.Color, DefaultGenderId = Item.DefaultGenderId };
+        _grades = new HashSet<int>(Item?.GradeIds ?? []);
+        _structure = await ApiErrors.TryLoadAsync(Api.GetStructureAsync);
+        _lookups = await ApiErrors.TryLoadAsync(Api.GetLookupsAsync);
+    }
+
+    private async Task Save()
+    {
+        if (!Require((_r.SectorId <= 0, "Sector"), (string.IsNullOrWhiteSpace(_r.NameAr), "ArabicName"), (string.IsNullOrWhiteSpace(_r.NameEn), "EnglishName"))) return;
+        _r.Color = ColorUtil.ToHex6(_r.Color);
+        _r.GradeIds = _grades.ToList();
+        _saving = true;
+        var ok = await SendAsync(() => Item is null ? Api.PostAsync("api/teams", _r) : Api.PutAsync($"api/teams/{Item.Id}", _r));
+        _saving = false;
+        if (ok) Dialog.Close(DialogResult.Ok(true));
+    }
+}

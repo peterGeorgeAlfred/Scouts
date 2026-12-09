@@ -1,0 +1,15 @@
+@* Avatar (photo or first letter) + name + optional caption. *@
+<div class="person-cell">
+    @if (!string.IsNullOrWhiteSpace(ImageUrl)) { <MudAvatar Size="Size"><MudImage Src="@Api.FileUrl(ImageUrl)" Alt="@Name" /></MudAvatar> }
+    else { <MudAvatar Size="Size" Color="Color.Primary">@(string.IsNullOrWhiteSpace(Name) ? "?" : Name[..1].ToUpperInvariant())</MudAvatar> }
+    <div>
+        <div>@Name</div>
+        @if (!string.IsNullOrWhiteSpace(Caption)) { <MudText Typo="Typo.caption" Color="Color.Secondary">@Caption</MudText> }
+    </div>
+</div>
+@code {
+    [Parameter] public string? ImageUrl { get; set; }
+    [Parameter] public string Name { get; set; } = "";
+    [Parameter] public string? Caption { get; set; }
+    [Parameter] public Size Size { get; set; } = Size.Medium;
+}

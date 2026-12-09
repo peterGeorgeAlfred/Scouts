@@ -1,0 +1,32 @@
+# Gotchas (real bugs already hit in this project – don't repeat them)
+
+## MudBlazor 9
+| Trap | Symptom | Fix |
+|---|---|---|
+| `MudForm` renders its own `<form>` | Wrapping it in `<form @onsubmit>` + `ButtonType.Submit` → nested forms, browser posts natively, page reloads, handler never runs (login was broken by this) | One MudForm only, `ButtonType.Button` + `OnClick`; Enter via `OnKeyDown` (see Login.razor) |
+| `MudMenu` inside `MudTooltip` | Menu never opens (tooltip eats the click) | Don't wrap; put `title=` on the MudMenu |
+| Removed/renamed parameters (`MudAvatar Image/Alt`, `MudChart InputData/InputLabels`, `MudGrid AlignItems`, `MudTextField AutoComplete`) | Build only WARNS `MUD0002`, the feature silently doesn't work (no photo, empty chart) | Treat MUD0002 as an error. Avatar: `<MudAvatar><MudImage Src=.. /></MudAvatar>`. Chart: `ChartSeries` + `ChartLabels`. Attributes for the inner input: `UserAttributes` |
+| `MudSelect MultiSelection` | `SelectedValues` is `IReadOnlyCollection<T>` | declare the field with that type |
+| `MudTable ServerData` | signature `Func<TableState, CancellationToken, Task<TableData<T>>>` | use `PagedTable<T>` – already done |
+| Conditional `EventCallback` in markup (`cond ? () => X() : default`) | CS1503 compile error | pass the callback always + a bool (`RowActions CanDelete=`) |
+| `MudSelect T="int"` with value 0 | shows "0" | `ToStringFunc="@Text(...)"` (AppComponentBase) |
+
+## Blazor
+- A child component with **no parameters** doesn't re-render when the parent does → render it after data is ready (`@if (Perms.Loaded) { <NavMenu/> }`) or give it a parameter.
+- Same component, different route (`/leaders/new` → `/leaders/5`): Blazor reuses the instance → `OnInitializedAsync` doesn't run again. Use `OnParametersSetAsync`.
+- Translated text stored in a field at init time won't update on language change – compute it during render.
+- After client changes the PWA service worker / browser cache can serve the old DLLs → hard reload, or unregister the service worker in DevTools.
+
+## EF Core / database
+- **`EnsureCreatedAsync`, no migrations**: new tables/columns are NOT created on an existing DB. Either add a migration baseline first (ROADMAP) or avoid schema changes.
+- A relationship configured with `.WithMany()` while the principal has a collection navigation creates a **second shadow FK** (`MeetingId1`) and the navigation is always empty. Always name the navigation: `.WithMany(m => m.Attendance)`. (Fixed for Meeting/Attendance; old DBs still have an unused nullable `MeetingId1` column.)
+- All FKs are `Restrict` → delete children (or soft-delete) first. `BudgetTransaction.MeetingId` is `NoAction`: delete transactions before the meeting.
+- `IReadOnlyList<int>.Contains(x)` inside LINQ-to-EF is fine (translated to `IN` / OPENJSON).
+
+## Identity / auth
+- Bearer tokens carry roles from login time → don't use role attributes for leader features (PERMISSIONS.md).
+- The protected SuperAdmin account is restored on every startup and can't be deleted / demoted / have its email changed.
+
+## Local dev
+- Port 5081 may be used by another local project → run the API with `--urls https://localhost:7081`.
+- The push to GitHub needs credentials of the repo owner account (a different logged-in GitHub account gets 403).

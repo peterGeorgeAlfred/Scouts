@@ -1,36 +1,26 @@
 @page "/structure"
-@attribute [Authorize(Roles = AppRoles.LeadershipRoles)]
-@inject ApiClient Api
-@inject UiStateService Ui
-@inject ISnackbar Snackbar
+@attribute [Authorize]
+@* Read-only tree overview of the user's scope. Editing is on the Groups / Sectors / Teams pages. *@
 
-<PageTitle>@Ui.T("Structure")</PageTitle>
-<div class="page-heading">
-    <div>
-        <MudText Typo="Typo.h4">@Ui.T("Structure")</MudText>
-        <MudText Typo="Typo.body2" Color="Color.Secondary">@Ui.T("StructureSubtitle")</MudText>
-    </div>
-</div>
+<PageHeader Title="@T("Structure")" Subtitle="@T("StructureSubtitle")" />
 
 @if (_loadFailed)
 {
     <MudPaper Class="pa-4 section-card" Elevation="1">
         <div class="state-box">
             <MudIcon Icon="@Icons.Material.Filled.ErrorOutline" Color="Color.Error" />
-            <MudText Typo="Typo.body1">@Ui.T("LoadFailed")</MudText>
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Refresh" OnClick="Load">@Ui.T("Retry")</MudButton>
+            <MudText>@T("LoadFailed")</MudText>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Refresh" OnClick="Load">@T("Retry")</MudButton>
         </div>
     </MudPaper>
 }
 else if (_structure is null)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="@Ui.T("Loading")" />
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
 }
 else if (_structure.Groups.Count == 0)
 {
-    <MudPaper Class="pa-4 section-card" Elevation="1">
-        <div class="state-box"><MudText Typo="Typo.body1">@Ui.T("NoData")</MudText></div>
-    </MudPaper>
+    <MudPaper Class="pa-4 section-card" Elevation="1"><div class="state-box"><MudText>@T("NoData")</MudText></div></MudPaper>
 }
 else
 {
@@ -39,26 +29,23 @@ else
         {
             <MudItem xs="12">
                 <MudPaper Class="pa-4 section-card" Elevation="1">
-                    <MudText Typo="Typo.h5">@Localized(group.NameAr, group.NameEn)</MudText>
-                    <MudText Typo="Typo.caption" Color="Color.Secondary">@ContactLine(group.Address, group.Phone)</MudText>
+                    <MudText Typo="Typo.h5">@N(group.NameAr, group.NameEn)</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">@string.Join(" · ", new[] { group.Address, group.Phone }.Where(x => !string.IsNullOrWhiteSpace(x)))</MudText>
                     <MudGrid Class="mt-2">
                         @foreach (var sector in group.Sectors)
                         {
                             <MudItem xs="12" md="6" lg="4">
                                 <MudCard Class="sector-card" Style="@($"border-top:4px solid {sector.Color}")" Elevation="1">
                                     <MudCardContent>
-                                        <MudText Typo="Typo.h6">@Localized(sector.NameAr, sector.NameEn)</MudText>
-                                        @if (sector.Teams.Count == 0)
-                                        {
-                                            <MudText Typo="Typo.body2" Color="Color.Secondary">@Ui.T("NoData")</MudText>
-                                        }
+                                        <MudText Typo="Typo.h6">@N(sector.NameAr, sector.NameEn)</MudText>
+                                        @if (sector.Teams.Count == 0) { <MudText Typo="Typo.body2" Color="Color.Secondary">@T("NoData")</MudText> }
                                         @foreach (var team in sector.Teams)
                                         {
                                             <div class="team-line">
                                                 <span class="team-dot" style="background:@team.Color"></span>
-                                                <span>@Localized(team.NameAr, team.NameEn)</span>
+                                                <MudLink Href="@($"members?teamId={team.Id}")">@N(team.NameAr, team.NameEn)</MudLink>
                                                 <MudSpacer />
-                                                <MudChip T="string" Size="Size.Small">@team.MemberCount @Ui.T("Members")</MudChip>
+                                                <MudChip T="string" Size="Size.Small">@team.MemberCount @T("Members")</MudChip>
                                             </div>
                                         }
                                     </MudCardContent>
@@ -70,115 +57,18 @@ else
             </MudItem>
         }
     </MudGrid>
-
-    <AuthorizeView Roles="SuperAdmin,GroupLeader,SectorLeader">
-        <MudExpansionPanels Class="mt-4" Elevation="1">
-            <MudExpansionPanel Text="@Ui.T("QuickSetup")">
-                <MudTabs Rounded="true" Elevation="0">
-                    <MudTabPanel Text="@Ui.T("Group")">
-                        <MudGrid>
-                            <MudItem xs="12" md="5"><MudTextField @bind-Value="_group.NameEn" Label="@Ui.T("EnglishName")" Variant="Variant.Outlined" /></MudItem>
-                            <MudItem xs="12" md="5"><MudTextField @bind-Value="_group.NameAr" Label="@Ui.T("ArabicName")" Variant="Variant.Outlined" /></MudItem>
-                            <MudItem xs="12" md="2"><MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="AddGroup" Disabled="_saving" FullWidth="true">@Ui.T("Add")</MudButton></MudItem>
-                        </MudGrid>
-                    </MudTabPanel>
-                    <MudTabPanel Text="@Ui.T("Sector")">
-                        <MudGrid>
-                            <MudItem xs="12" md="3"><MudSelect T="int" @bind-Value="_sector.GroupId" Label="@Ui.T("Group")" Variant="Variant.Outlined">@foreach (var g in _structure.Groups) { <MudSelectItem T="int" Value="@g.Id">@Localized(g.NameAr, g.NameEn)</MudSelectItem> }</MudSelect></MudItem>
-                            <MudItem xs="12" md="3"><MudTextField @bind-Value="_sector.NameEn" Label="@Ui.T("EnglishName")" Variant="Variant.Outlined" /></MudItem>
-                            <MudItem xs="12" md="3"><MudTextField @bind-Value="_sector.NameAr" Label="@Ui.T("ArabicName")" Variant="Variant.Outlined" /></MudItem>
-                            <MudItem xs="12" md="3"><MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="AddSector" Disabled="_saving" FullWidth="true">@Ui.T("Add")</MudButton></MudItem>
-                        </MudGrid>
-                    </MudTabPanel>
-                    <MudTabPanel Text="@Ui.T("Team")">
-                        <MudGrid>
-                            <MudItem xs="12" md="3"><MudSelect T="int" @bind-Value="_team.SectorId" Label="@Ui.T("Sector")" Variant="Variant.Outlined">@foreach (var s in _structure.Groups.SelectMany(x => x.Sectors)) { <MudSelectItem T="int" Value="@s.Id">@Localized(s.NameAr, s.NameEn)</MudSelectItem> }</MudSelect></MudItem>
-                            <MudItem xs="12" md="3"><MudTextField @bind-Value="_team.NameEn" Label="@Ui.T("EnglishName")" Variant="Variant.Outlined" /></MudItem>
-                            <MudItem xs="12" md="3"><MudTextField @bind-Value="_team.NameAr" Label="@Ui.T("ArabicName")" Variant="Variant.Outlined" /></MudItem>
-                            <MudItem xs="12" md="3"><MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="AddTeam" Disabled="_saving" FullWidth="true">@Ui.T("Add")</MudButton></MudItem>
-                        </MudGrid>
-                    </MudTabPanel>
-                </MudTabs>
-            </MudExpansionPanel>
-        </MudExpansionPanels>
-    </AuthorizeView>
 }
 
 @code {
     private StructureDto? _structure;
     private bool _loadFailed;
-    private bool _saving;
-    private GroupRequest _group = new();
-    private SectorRequest _sector = new();
-    private TeamRequest _team = new();
 
-    protected override async Task OnInitializedAsync() => await Load();
+    protected override Task OnInitializedAsync() => Load();
 
     private async Task Load()
     {
         _loadFailed = false;
         try { _structure = await Api.GetStructureAsync(); }
         catch (Exception) { _loadFailed = true; }
-    }
-
-    private string Localized(string ar, string en) => Ui.Language == "ar" ? (string.IsNullOrWhiteSpace(ar) ? en : ar) : (string.IsNullOrWhiteSpace(en) ? ar : en);
-    private static string ContactLine(params string?[] parts) => string.Join(" · ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
-
-    private async Task AddGroup()
-    {
-        if (!RequireNames(_group.NameEn, _group.NameAr)) return;
-        await Submit(() => Api.CreateGroupAsync(_group), () => _group = new());
-    }
-
-    private async Task AddSector()
-    {
-        if (_sector.GroupId <= 0) { Snackbar.Add(string.Format(Ui.T("FieldRequired"), Ui.T("Group")), Severity.Warning); return; }
-        if (!RequireNames(_sector.NameEn, _sector.NameAr)) return;
-        await Submit(() => Api.CreateSectorAsync(_sector), () => _sector = new() { GroupId = _sector.GroupId });
-    }
-
-    private async Task AddTeam()
-    {
-        if (_team.SectorId <= 0) { Snackbar.Add(string.Format(Ui.T("FieldRequired"), Ui.T("Sector")), Severity.Warning); return; }
-        if (!RequireNames(_team.NameEn, _team.NameAr)) return;
-        await Submit(() => Api.CreateTeamAsync(_team), () => _team = new() { SectorId = _team.SectorId });
-    }
-
-    private bool RequireNames(string nameEn, string nameAr)
-    {
-        var missing = new List<string>();
-        if (string.IsNullOrWhiteSpace(nameEn)) missing.Add(Ui.T("EnglishName"));
-        if (string.IsNullOrWhiteSpace(nameAr)) missing.Add(Ui.T("ArabicName"));
-        if (missing.Count == 0) return true;
-        Snackbar.Add(string.Join(" ", missing.Select(m => string.Format(Ui.T("FieldRequired"), m))), Severity.Warning);
-        return false;
-    }
-
-    private async Task Submit(Func<Task<HttpResponseMessage>> send, Action reset)
-    {
-        if (_saving) return;
-        _saving = true;
-        try
-        {
-            using var response = await send();
-            if (response.IsSuccessStatusCode)
-            {
-                Snackbar.Add(Ui.T("Saved"), Severity.Success);
-                reset();
-                await Load();
-            }
-            else
-            {
-                Snackbar.Add(await ApiErrors.ReadAsync(response), Severity.Error);
-            }
-        }
-        catch (Exception)
-        {
-            Snackbar.Add(Ui.T("LoadFailed"), Severity.Error);
-        }
-        finally
-        {
-            _saving = false;
-        }
     }
 }

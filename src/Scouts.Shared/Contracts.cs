@@ -52,7 +52,9 @@ public sealed class TeamRequest
     public List<int> GradeIds { get; set; } = [];
 }
 
-public sealed record MemberDto(int Id, int TeamId, string FullNameAr, string FullNameEn, string Mobile, DateOnly BirthDate, DateOnly JoinDate, int AcademicGradeId, string AcademicGradeAr, string AcademicGradeEn, int GenderId, string GenderAr, string GenderEn, MemberStatus Status, string? ProfileImageUrl, string? Address, string? GuardianName, string? GuardianMobile, string? Notes);
+public sealed record MemberDto(int Id, int TeamId, string FullNameAr, string FullNameEn, string Mobile, DateOnly BirthDate, DateOnly JoinDate, int AcademicGradeId, string AcademicGradeAr, string AcademicGradeEn, int GenderId, string GenderAr, string GenderEn, MemberStatus Status, string? ProfileImageUrl, string? Address, string? GuardianName, string? GuardianMobile, string? Notes,
+    string TeamNameAr = "", string TeamNameEn = "", string? Email = null, string? NationalId = null, string? EmergencyMobile = null, string? MedicalNotes = null);
+// NOTE: MemberDto is built in ONE place only: Scouts.Api/Services/Mappings.cs. Add new fields there too.
 public sealed class MemberRequest
 {
     [Range(1, int.MaxValue)] public int TeamId { get; set; }
@@ -75,8 +77,10 @@ public sealed class MemberRequest
     public MemberStatus Status { get; set; } = MemberStatus.Active;
 }
 
-public sealed record LeaderDto(int Id, string FullNameAr, string FullNameEn, string Mobile, string? Email, int GenderId, string? ProfileImageUrl, string? BirthCertificateUrl, IReadOnlyList<LeaderAssignmentDto> Assignments);
-public sealed record LeaderAssignmentDto(int Id, ScopeType ScopeType, int ScopeId, int LeadershipPositionId, string PositionAr, string PositionEn, string RoleName);
+public sealed record LeaderDto(int Id, string FullNameAr, string FullNameEn, string Mobile, string? Email, int GenderId, string? ProfileImageUrl, string? BirthCertificateUrl, IReadOnlyList<LeaderAssignmentDto> Assignments,
+    DateOnly BirthDate = default, DateOnly JoinDate = default, string? NationalId = null, string? Address = null);
+// ScopeNameAr/En = name of the group/sector/team the assignment points to (filled by the API).
+public sealed record LeaderAssignmentDto(int Id, ScopeType ScopeType, int ScopeId, int LeadershipPositionId, string PositionAr, string PositionEn, string RoleName, string ScopeNameAr = "", string ScopeNameEn = "");
 public sealed class LeaderRequest
 {
     [Required, MaxLength(200)] public string FullNameAr { get; set; } = string.Empty;
@@ -138,3 +142,39 @@ public sealed record LoginRequest(string Email, string Password);
 public sealed record LoginResponse(string AccessToken, string RefreshToken, int ExpiresIn);
 public sealed record CurrentUserDto(string Id, string Email, string DisplayName, IReadOnlyList<string> Roles);
 public sealed record CurrentProfileDto(string AccountType, int ProfileId, string FullNameAr, string FullNameEn, string Mobile, string? Email, string? ProfileImageUrl, string? BirthCertificateUrl);
+
+// ---------------------------------------------------------------------------
+// Paging / search (used by every list page). Page is 1-based.
+// API: bind with [FromQuery] PagedQuery q. Client: ApiClient.GetPagedAsync.
+// ---------------------------------------------------------------------------
+public sealed class PagedQuery
+{
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 10;
+    public string? Search { get; set; }
+    public int Skip => (Math.Max(1, Page) - 1) * Take;
+    public int Take => Math.Clamp(PageSize, 1, 200);
+    public string? Term => string.IsNullOrWhiteSpace(Search) ? null : Search.Trim();
+}
+public sealed record PagedResult<T>(IReadOnlyList<T> Items, int TotalCount);
+
+// Flat list rows for the individual Groups / Sectors / Teams pages.
+public sealed record GroupListDto(int Id, string NameAr, string NameEn, string? Address, string? Phone, int SectorCount);
+public sealed record SectorListDto(int Id, int GroupId, string GroupNameAr, string GroupNameEn, string NameAr, string NameEn, string Color, int TeamCount);
+public sealed record TeamListDto(int Id, int SectorId, string SectorNameAr, string SectorNameEn, string NameAr, string NameEn, string Color, int? DefaultGenderId, IReadOnlyList<int> GradeIds, int MemberCount);
+
+// What the signed-in user may do (GET api/auth/permissions). The client only uses it to hide buttons;
+// the API always re-checks with ScopeAccessService.
+//  *Ids      = every id the user can manage (assignment scope expanded downwards: group -> its sectors -> their teams).
+//  Lead*Ids  = same, but only from "Leader" positions (not assistants). Needed to assign other leaders.
+public sealed record PermissionsDto(bool IsSuperAdmin, IReadOnlyList<int> GroupIds, IReadOnlyList<int> SectorIds, IReadOnlyList<int> TeamIds, IReadOnlyList<int> LeadGroupIds, IReadOnlyList<int> LeadSectorIds, IReadOnlyList<int> LeadTeamIds)
+{
+    public static readonly PermissionsDto None = new(false, [], [], [], [], [], []);
+    public bool CanManageGroup(int id) => IsSuperAdmin || GroupIds.Contains(id);
+    public bool CanManageSector(int id) => IsSuperAdmin || SectorIds.Contains(id);
+    public bool CanManageTeam(int id) => IsSuperAdmin || TeamIds.Contains(id);
+    public bool CanCreateSectors => IsSuperAdmin || GroupIds.Count > 0;
+    public bool CanCreateTeams => IsSuperAdmin || SectorIds.Count > 0;
+    public bool CanWorkWithMembers => IsSuperAdmin || TeamIds.Count > 0;
+    public bool CanAssignLeaders => IsSuperAdmin || LeadGroupIds.Count > 0 || LeadSectorIds.Count > 0 || LeadTeamIds.Count > 0;
+}

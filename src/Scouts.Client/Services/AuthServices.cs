@@ -17,7 +17,7 @@ public sealed class AuthHeaderHandler(BrowserStorage storage) : DelegatingHandle
     }
 }
 
-public sealed class AuthService(HttpClient http, BrowserStorage storage, AuthenticationStateProvider stateProvider)
+public sealed class AuthService(HttpClient http, BrowserStorage storage, AuthenticationStateProvider stateProvider, PermissionService perms)
 {
     public async Task<(bool Success, string? Error)> LoginAsync(string email, string password)
     {
@@ -25,12 +25,12 @@ public sealed class AuthService(HttpClient http, BrowserStorage storage, Authent
         if (!response.IsSuccessStatusCode) return (false, "Invalid email or password.");
         var tokens = await response.Content.ReadFromJsonAsync<LoginResponse>();
         if (tokens is null) return (false, "The authentication response was empty.");
-        await storage.SetAsync("accessToken", tokens.AccessToken); await storage.SetAsync("refreshToken", tokens.RefreshToken);
+        await storage.SetAsync("accessToken", tokens.AccessToken); await storage.SetAsync("refreshToken", tokens.RefreshToken); perms.Reset();
         ((JwtAuthenticationStateProvider)stateProvider).NotifyChanged(); return (true, null);
     }
     public async Task LogoutAsync()
     {
-        await storage.RemoveAsync("accessToken"); await storage.RemoveAsync("refreshToken"); ((JwtAuthenticationStateProvider)stateProvider).NotifyChanged();
+        perms.Reset(); await storage.RemoveAsync("accessToken"); await storage.RemoveAsync("refreshToken"); ((JwtAuthenticationStateProvider)stateProvider).NotifyChanged();
     }
 }
 

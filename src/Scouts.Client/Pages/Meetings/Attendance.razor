@@ -1,0 +1,85 @@
+@page "/meetings/{Id:int}/attendance"
+@attribute [Authorize]
+@* Take attendance for one meeting. Fast UX: one toggle group per member, "mark all present", client-side search. *@
+
+<PageHeader Title="@T("TakeAttendance")" Subtitle="@(_meeting is null ? null : $"{N(_meeting.TeamNameAr, _meeting.TeamNameEn)} – {_meeting.Date:d}")">
+    <MudButton Variant="Variant.Text" StartIcon="@(Ui.IsRtl ? Icons.Material.Filled.ArrowForward : Icons.Material.Filled.ArrowBack)" Href="meetings">@T("Back")</MudButton>
+</PageHeader>
+
+@if (_loadFailed) { <MudAlert Severity="Severity.Error">@T("LoadFailed")</MudAlert> }
+else if (_rows is null) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+else
+{
+    <MudPaper Class="pa-4 section-card" Elevation="1">
+        <div class="toolbar">
+            <MudTextField @bind-Value="_search" Immediate="true" Placeholder="@T("Search")" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                          Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Class="search-box" />
+            <div class="d-flex gap-2 flex-wrap align-center">
+                <span class="present">@T("Present"): @_rows.Count(r => r.Status is AttendanceStatus.Present or AttendanceStatus.Late)</span>
+                <span class="absent">@T("Absent"): @_rows.Count(r => r.Status == AttendanceStatus.Absent)</span>
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.DoneAll" OnClick="AllPresent">@T("AllPresent")</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="Save" Disabled="_saving">@T("SaveAttendance")</MudButton>
+            </div>
+        </div>
+        @if (_rows.Count == 0) { <div class="state-box"><MudText>@T("NoData")</MudText></div> }
+        <MudTable Items="Filtered" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm">
+            <HeaderContent>
+                <MudTh>@T("Member")</MudTh>
+                <MudTh>@T("Status")</MudTh>
+                <MudTh>@T("Notes")</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="@T("Member")">@N(context.NameAr, context.NameEn)</MudTd>
+                <MudTd DataLabel="@T("Status")">
+                    <MudToggleGroup T="AttendanceStatus" @bind-Value="context.Status" Size="Size.Small" Color="Color.Primary" CheckMark="false">
+                        <MudToggleItem Value="AttendanceStatus.Present" Text="@T("Present")" />
+                        <MudToggleItem Value="AttendanceStatus.Late" Text="@T("Late")" />
+                        <MudToggleItem Value="AttendanceStatus.Excused" Text="@T("Excused")" />
+                        <MudToggleItem Value="AttendanceStatus.Absent" Text="@T("Absent")" />
+                    </MudToggleGroup>
+                </MudTd>
+                <MudTd DataLabel="@T("Notes")"><MudTextField @bind-Value="context.Notes" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudTd>
+            </RowTemplate>
+        </MudTable>
+    </MudPaper>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+    private MeetingDto? _meeting;
+    private List<Row>? _rows;
+    private string? _search;
+    private bool _loadFailed, _saving;
+
+    private IEnumerable<Row> Filtered => string.IsNullOrWhiteSpace(_search) ? _rows! :
+        _rows!.Where(r => r.NameAr.Contains(_search, StringComparison.OrdinalIgnoreCase) || r.NameEn.Contains(_search, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _meeting = await Api.GetAsync<MeetingDto>($"api/meetings/{Id}");
+            _rows = (await Api.GetAttendanceAsync(Id) ?? []).Select(x => new Row { MemberId = x.MemberId, NameAr = x.MemberNameAr, NameEn = x.MemberNameEn, Status = x.Status, Notes = x.Notes }).ToList();
+        }
+        catch (Exception) { _loadFailed = true; }
+    }
+
+    private void AllPresent() { foreach (var r in _rows!) r.Status = AttendanceStatus.Present; }
+
+    private async Task Save()
+    {
+        _saving = true;
+        if (await SendAsync(() => Api.SaveAttendanceAsync(Id, _rows!.Select(x => new AttendanceRequest { MemberId = x.MemberId, Status = x.Status, Notes = x.Notes }))))
+            Nav.NavigateTo("meetings");
+        _saving = false;
+    }
+
+    private sealed class Row
+    {
+        public int MemberId { get; set; }
+        public string NameAr { get; set; } = "";
+        public string NameEn { get; set; } = "";
+        public AttendanceStatus Status { get; set; }
+        public string? Notes { get; set; }
+    }
+}

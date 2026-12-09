@@ -1,0 +1,6 @@
+@* Language menu used in both layouts. Switching is instant: see UiStateService.SetLanguageAsync.
+   Do NOT wrap MudMenu in MudTooltip: the tooltip swallows the click and the menu never opens. *@
+<MudMenu Icon="@Icons.Material.Filled.Language" Color="Color.Inherit" AriaLabel="@T("Language")" title="@T("Language")">
+    <MudMenuItem OnClick="@(() => Ui.SetLanguageAsync("en"))">English</MudMenuItem>
+    <MudMenuItem OnClick="@(() => Ui.SetLanguageAsync("ar"))">العربية</MudMenuItem>
+</MudMenu>

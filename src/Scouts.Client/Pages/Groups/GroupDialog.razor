@@ -1,0 +1,36 @@
+@* Create (Item = null) or edit a group. Closes with Ok on success. *@
+<MudDialog>
+    <DialogContent>
+        <MudGrid>
+            <MudItem xs="12" sm="6"><MudTextField @bind-Value="_r.NameAr" Label="@T("ArabicName")" Variant="Variant.Outlined" Required="true" RequiredError="@T("Required")" /></MudItem>
+            <MudItem xs="12" sm="6"><MudTextField @bind-Value="_r.NameEn" Label="@T("EnglishName")" Variant="Variant.Outlined" Required="true" RequiredError="@T("Required")" /></MudItem>
+            <MudItem xs="12" sm="6"><MudTextField @bind-Value="_r.Phone" Label="@T("Phone")" Variant="Variant.Outlined" InputType="InputType.Telephone" /></MudItem>
+            <MudItem xs="12" sm="6"><MudTextField @bind-Value="_r.Address" Label="@T("Address")" Variant="Variant.Outlined" /></MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()">@T("Cancel")</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save" Disabled="_saving">@T("Save")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Parameter] public GroupListDto? Item { get; set; }
+    private GroupRequest _r = new();
+    private bool _saving;
+
+    protected override void OnInitialized()
+    {
+        if (Item is not null) _r = new GroupRequest { NameAr = Item.NameAr, NameEn = Item.NameEn, Phone = Item.Phone, Address = Item.Address };
+    }
+
+    private async Task Save()
+    {
+        if (!Require((string.IsNullOrWhiteSpace(_r.NameAr), "ArabicName"), (string.IsNullOrWhiteSpace(_r.NameEn), "EnglishName"))) return;
+        _saving = true;
+        var ok = await SendAsync(() => Item is null ? Api.PostAsync("api/groups", _r) : Api.PutAsync($"api/groups/{Item.Id}", _r));
+        _saving = false;
+        if (ok) Dialog.Close(DialogResult.Ok(true));
+    }
+}
