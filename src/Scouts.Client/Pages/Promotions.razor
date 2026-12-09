@@ -1,0 +1,166 @@
+@page "/promotions"
+@attribute [Authorize(Roles = "SuperAdmin,GroupLeader,SectorLeader")]
+@inject ApiClient Api
+@inject UiStateService Ui
+@inject ISnackbar Snackbar
+
+<PageTitle>@Ui.T("Promotions")</PageTitle>
+<div class="page-heading">
+    <div>
+        <MudText Typo="Typo.h4">@Ui.T("Promotions")</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">@Ui.T("PromotionsSubtitle")</MudText>
+    </div>
+</div>
+<MudAlert Severity="Severity.Info" Class="mb-4">@Ui.T("PromotionHelp")</MudAlert>
+
+<MudPaper Class="pa-4 mb-4 section-card" Elevation="1">
+    <MudGrid AlignItems="AlignItems.End">
+        <MudItem xs="12" md="4"><MudTextField @bind-Value="_academicYear" Label="@Ui.T("AcademicYear")" Placeholder="2026/2027" Variant="Variant.Outlined" Required="true" RequiredError="@Ui.T("Required")" /></MudItem>
+        <MudItem xs="6" md="4"><MudButton Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true" StartIcon="@Icons.Material.Filled.Refresh" OnClick="Preview" Disabled="_loading">@Ui.T("RefreshPreview")</MudButton></MudItem>
+        <MudItem xs="6" md="4"><MudButton Variant="Variant.Filled" Color="Color.Success" FullWidth="true" Disabled="@(_selected.Count == 0 || _saving)" OnClick="AskToExecute">@Ui.T("PromoteSelected") (@_selected.Count)</MudButton></MudItem>
+    </MudGrid>
+    @if (_confirming)
+    {
+        <MudAlert Severity="Severity.Warning" Class="mt-4" Variant="Variant.Outlined">
+            <div class="d-flex flex-wrap align-center gap-3">
+                <span class="flex-grow-1">@string.Format(Ui.T("ConfirmPromote"), _selected.Count)</span>
+                <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="Execute">@Ui.T("PromoteSelected")</MudButton>
+                <MudButton Variant="Variant.Text" OnClick="@(() => _confirming = false)">@Ui.T("Cancel")</MudButton>
+            </div>
+        </MudAlert>
+    }
+</MudPaper>
+
+<MudPaper Class="pa-4 section-card" Elevation="1">
+    @if (_loadFailed)
+    {
+        <div class="state-box">
+            <MudIcon Icon="@Icons.Material.Filled.ErrorOutline" Color="Color.Error" />
+            <MudText Typo="Typo.body1">@Ui.T("LoadFailed")</MudText>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Refresh" OnClick="Preview">@Ui.T("Retry")</MudButton>
+        </div>
+    }
+    else if (_rows is null)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="@Ui.T("Loading")" />
+    }
+    else if (_rows.Count == 0)
+    {
+        <div class="state-box"><MudText Typo="Typo.body1">@Ui.T("NoData")</MudText></div>
+    }
+    else
+    {
+        <MudTable Items="_rows" Hover="true" Breakpoint="Breakpoint.Md">
+            <HeaderContent>
+                <MudTh>
+                    <MudCheckBox T="bool" Value="@AllPromotableSelected" ValueChanged="ToggleAll" Disabled="@(!_rows.Any(r => r.CanPromote))" aria-label="@Ui.T("PromoteSelected")" />
+                </MudTh>
+                <MudTh>@Ui.T("Member")</MudTh>
+                <MudTh>@Ui.T("CurrentGrade")</MudTh>
+                <MudTh>@Ui.T("NextGrade")</MudTh>
+                <MudTh>@Ui.T("Status")</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="">
+                    <MudCheckBox T="bool" Value="@_selected.Contains(context.MemberId)" ValueChanged="@(v => Toggle(context.MemberId, v))" Disabled="@(!context.CanPromote)" />
+                </MudTd>
+                <MudTd DataLabel="@Ui.T("Member")">@Localized(context.MemberNameAr, context.MemberNameEn)</MudTd>
+                <MudTd DataLabel="@Ui.T("CurrentGrade")">@Localized(context.CurrentGradeAr, context.CurrentGradeEn)</MudTd>
+                <MudTd DataLabel="@Ui.T("NextGrade")">@(context.NextGradeAr is null ? "—" : Localized(context.NextGradeAr, context.NextGradeEn ?? context.NextGradeAr))</MudTd>
+                <MudTd DataLabel="@Ui.T("Status")">
+                    @if (context.CanPromote)
+                    {
+                        <MudChip T="string" Color="Color.Success" Size="Size.Small">@Ui.T("Ready")</MudChip>
+                    }
+                    else if (context.NextGradeAr is null)
+                    {
+                        <MudChip T="string" Color="Color.Default" Size="Size.Small">@Ui.T("FinalGrade")</MudChip>
+                    }
+                    else
+                    {
+                        <MudChip T="string" Color="Color.Warning" Size="Size.Small">@Ui.T("NeedsTeamMapping")</MudChip>
+                    }
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
+</MudPaper>
+
+@code {
+    private List<PromotionPreviewDto>? _rows;
+    private readonly HashSet<int> _selected = [];
+    private string _academicYear = "2026/2027";
+    private bool _loading;
+    private bool _loadFailed;
+    private bool _saving;
+    private bool _confirming;
+
+    protected override async Task OnInitializedAsync() => await Preview();
+
+    private bool AllPromotableSelected => _rows is { Count: > 0 } rows && rows.Where(r => r.CanPromote).All(r => _selected.Contains(r.MemberId)) && rows.Any(r => r.CanPromote);
+
+    private async Task Preview()
+    {
+        _loading = true;
+        _loadFailed = false;
+        _rows = null;
+        try { _rows = await Api.GetPromotionPreviewAsync() ?? []; }
+        catch (Exception) { _loadFailed = true; _rows = []; }
+        finally { _loading = false; }
+        _selected.Clear();
+    }
+
+    private string Localized(string ar, string en) => Ui.Language == "ar" ? (string.IsNullOrWhiteSpace(ar) ? en : ar) : (string.IsNullOrWhiteSpace(en) ? ar : en);
+
+    private void Toggle(int id, bool value)
+    {
+        if (value) _selected.Add(id);
+        else _selected.Remove(id);
+    }
+
+    private void ToggleAll(bool value)
+    {
+        if (_rows is null) return;
+        foreach (var row in _rows.Where(r => r.CanPromote))
+            Toggle(row.MemberId, value);
+    }
+
+    private void AskToExecute()
+    {
+        if (_saving || _selected.Count == 0) return;
+        if (string.IsNullOrWhiteSpace(_academicYear))
+        {
+            Snackbar.Add(string.Format(Ui.T("FieldRequired"), Ui.T("AcademicYear")), Severity.Warning);
+            return;
+        }
+        _confirming = true;
+    }
+
+    private async Task Execute()
+    {
+        if (_saving) return;
+        _confirming = false;
+        _saving = true;
+        try
+        {
+            using var response = await Api.ExecutePromotionAsync(new PromotionRunRequest { AcademicYear = _academicYear.Trim(), MemberIds = _selected.ToList() });
+            if (response.IsSuccessStatusCode)
+            {
+                Snackbar.Add(Ui.T("PromotionCompleted"), Severity.Success);
+                await Preview();
+            }
+            else
+            {
+                Snackbar.Add(await ApiErrors.ReadAsync(response), Severity.Error);
+            }
+        }
+        catch (Exception)
+        {
+            Snackbar.Add(Ui.T("LoadFailed"), Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

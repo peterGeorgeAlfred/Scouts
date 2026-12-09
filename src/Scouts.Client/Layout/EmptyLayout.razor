@@ -1,0 +1,9 @@
+@inherits LayoutComponentBase
+<MudThemeProvider Theme="_theme" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+<div class="auth-shell">@Body</div>
+@code {
+    private readonly MudTheme _theme = new() { PaletteLight = new PaletteLight { Primary = "#176B3A", Secondary = "#D8A31A" }, PaletteDark = new PaletteDark { Primary = "#62C887", Secondary = "#F1C75B" } };
+}

@@ -1,0 +1,20 @@
+@inject UiStateService Ui
+<div class="brand-panel">
+    <img src="icons/icon-192.png" alt="" class="brand-logo" />
+    <MudText Typo="Typo.subtitle1" Align="Align.Center" Class="brand-name">@Ui.T("AppName")</MudText>
+</div>
+<MudNavMenu Class="nav-menu">
+    <AuthorizeView Roles="@AppRoles.LeadershipRoles">
+        <MudNavLink Href="dashboard" Icon="@Icons.Material.Filled.Dashboard">@Ui.T("Dashboard")</MudNavLink>
+    </AuthorizeView>
+    <MudNavLink Href="profile" Icon="@Icons.Material.Filled.AccountCircle">@Ui.T("Profile")</MudNavLink>
+    <AuthorizeView Roles="@AppRoles.LeadershipRoles">
+        <MudNavLink Href="structure" Icon="@Icons.Material.Filled.AccountTree">@Ui.T("Structure")</MudNavLink>
+        <MudNavLink Href="members" Icon="@Icons.Material.Filled.Groups">@Ui.T("Members")</MudNavLink>
+        <MudNavLink Href="leaders" Icon="@Icons.Material.Filled.SupervisorAccount">@Ui.T("Leaders")</MudNavLink>
+        <MudNavLink Href="meetings" Icon="@Icons.Material.Filled.EventAvailable">@Ui.T("Meetings")</MudNavLink>
+    </AuthorizeView>
+    <AuthorizeView Roles="SuperAdmin,GroupLeader,SectorLeader">
+        <MudNavLink Href="promotions" Icon="@Icons.Material.Filled.TrendingUp">@Ui.T("Promotions")</MudNavLink>
+    </AuthorizeView>
+</MudNavMenu>

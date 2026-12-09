@@ -1,0 +1,12 @@
+@page "/"
+@attribute [Authorize]
+@inject NavigationManager Navigation
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthenticationStateTask!;
+        var leadership = AppRoles.LeadershipRoles.Split(',').Any(state.User.IsInRole);
+        Navigation.NavigateTo(leadership ? "/dashboard" : "/profile", true);
+    }
+}

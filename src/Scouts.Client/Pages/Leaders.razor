@@ -1,0 +1,269 @@
+@page "/leaders"
+@attribute [Authorize(Roles = AppRoles.LeadershipRoles)]
+@inject ApiClient Api
+@inject UiStateService Ui
+@inject ISnackbar Snackbar
+
+<PageTitle>@Ui.T("Leaders")</PageTitle>
+<div class="page-heading">
+    <div>
+        <MudText Typo="Typo.h4">@Ui.T("Leaders")</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">@Ui.T("LeadersSubtitle")</MudText>
+    </div>
+    <AuthorizeView Roles="SuperAdmin,GroupLeader">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd" OnClick="ToggleForm">@Ui.T("AddLeader")</MudButton>
+    </AuthorizeView>
+</div>
+
+@if (_showForm)
+{
+    <MudPaper Class="pa-4 mb-4 section-card" Elevation="1">
+        <MudText Typo="Typo.h6" Class="mb-3">@Ui.T("AddLeader")</MudText>
+        <MudGrid>
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="_request.FullNameEn" Label="@Ui.T("EnglishFullName")" Required="true" RequiredError="@Ui.T("Required")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="_request.FullNameAr" Label="@Ui.T("ArabicFullName")" Required="true" RequiredError="@Ui.T("Required")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="_request.Email" Label="@Ui.T("Email")" Required="true" RequiredError="@Ui.T("Required")" InputType="InputType.Email" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="_request.Mobile" Label="@Ui.T("Mobile")" Required="true" RequiredError="@Ui.T("Required")" InputType="InputType.Telephone" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" md="4"><MudSelect T="int" @bind-Value="_request.GenderId" Label="@Ui.T("Gender")" Required="true" Variant="Variant.Outlined">@foreach (var x in _lookups?.Genders ?? []) { <MudSelectItem T="int" Value="@x.Id">@Localized(x.NameAr, x.NameEn)</MudSelectItem> }</MudSelect></MudItem>
+            <MudItem xs="12" md="4"><MudDatePicker @bind-Date="_birthDate" Label="@Ui.T("BirthDate")" Required="true" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="_request.TemporaryPassword" Label="@Ui.T("TemporaryPassword")" HelperText="@Ui.T("PasswordHelp")" Required="true" RequiredError="@Ui.T("Required")" InputType="InputType.Password" Variant="Variant.Outlined" /></MudItem>
+        </MudGrid>
+        <div class="d-flex gap-2 mt-4 flex-wrap">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Create" Disabled="_saving">@Ui.T("Save")</MudButton>
+            <MudButton Variant="Variant.Text" OnClick="ToggleForm">@Ui.T("Cancel")</MudButton>
+        </div>
+    </MudPaper>
+}
+
+<AuthorizeView Roles="SuperAdmin,GroupLeader">
+    <MudExpansionPanels Class="mb-4" Elevation="1">
+        <MudExpansionPanel Text="@Ui.T("AssignLeader")">
+            <MudGrid>
+                <MudItem xs="12" md="3"><MudSelect T="int" @bind-Value="_assignment.LeaderId" Label="@Ui.T("Leader")" Variant="Variant.Outlined">@foreach (var x in _leaders ?? []) { <MudSelectItem T="int" Value="@x.Id">@Localized(x.FullNameAr, x.FullNameEn)</MudSelectItem> }</MudSelect></MudItem>
+                <MudItem xs="12" md="3"><MudSelect T="int" Value="@((int)_assignment.ScopeType)" ValueChanged="ScopeTypeChanged" Label="@Ui.T("Scope")" Variant="Variant.Outlined">
+                    <MudSelectItem T="int" Value="1">@Ui.T("Group")</MudSelectItem>
+                    <MudSelectItem T="int" Value="2">@Ui.T("Sector")</MudSelectItem>
+                    <MudSelectItem T="int" Value="3">@Ui.T("Team")</MudSelectItem>
+                </MudSelect></MudItem>
+                <MudItem xs="12" md="3"><MudSelect T="int" @bind-Value="_assignment.ScopeId" Label="@Ui.T("ScopeItem")" Variant="Variant.Outlined">@foreach (var x in Scopes()) { <MudSelectItem T="int" Value="@x.Id">@x.Name</MudSelectItem> }</MudSelect></MudItem>
+                <MudItem xs="12" md="3"><MudSelect T="int" @bind-Value="_assignment.LeadershipPositionId" Label="@Ui.T("Position")" Variant="Variant.Outlined">@foreach (var x in Positions()) { <MudSelectItem T="int" Value="@x.Id">@Localized(x.NameAr, x.NameEn)</MudSelectItem> }</MudSelect></MudItem>
+            </MudGrid>
+            <MudButton Class="mt-3" Color="Color.Primary" Variant="Variant.Filled" OnClick="Assign">@Ui.T("Assign")</MudButton>
+        </MudExpansionPanel>
+    </MudExpansionPanels>
+</AuthorizeView>
+
+@if (_loadFailed)
+{
+    <div class="state-box">
+        <MudIcon Icon="@Icons.Material.Filled.ErrorOutline" Color="Color.Error" />
+        <MudText Typo="Typo.body1">@Ui.T("LoadFailed")</MudText>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Refresh" OnClick="Load">@Ui.T("Retry")</MudButton>
+    </div>
+}
+else if (_leaders is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="@Ui.T("Loading")" />
+}
+else if (_leaders.Count == 0)
+{
+    <MudPaper Class="pa-4 section-card" Elevation="1">
+        <div class="state-box">
+            <MudIcon Icon="@Icons.Material.Filled.SupervisorAccount" />
+            <MudText Typo="Typo.body1">@Ui.T("NoData")</MudText>
+        </div>
+    </MudPaper>
+}
+else
+{
+    <MudGrid>
+        @foreach (var leader in _leaders)
+        {
+            <MudItem xs="12" md="6" lg="4">
+                <MudCard Class="leader-card" Elevation="1">
+                    <MudCardContent>
+                        <div class="person-cell mb-3">
+                            @if (!string.IsNullOrWhiteSpace(leader.ProfileImageUrl))
+                            {
+                                <MudAvatar Size="Size.Large" Image="@Api.FileUrl(leader.ProfileImageUrl)" Alt="@Localized(leader.FullNameAr, leader.FullNameEn)" />
+                            }
+                            else
+                            {
+                                <MudAvatar Size="Size.Large" Color="Color.Primary">@Initial(leader.FullNameEn)</MudAvatar>
+                            }
+                            <div>
+                                <MudText Typo="Typo.h6">@Localized(leader.FullNameAr, leader.FullNameEn)</MudText>
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">@ContactLine(leader.Email, leader.Mobile)</MudText>
+                            </div>
+                        </div>
+                        <div class="chip-list">
+                            @foreach (var a in leader.Assignments)
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Info">@Localized(a.PositionAr, a.PositionEn)</MudChip>
+                            }
+                        </div>
+                        <div class="upload-row mt-3">
+                            <label class="upload-button">
+                                @Ui.T("ProfilePhoto")
+                                <InputFile OnChange="@(e => Upload(leader.Id, e, false))" accept="image/*" />
+                            </label>
+                            <label class="upload-button">
+                                @Ui.T("BirthCertificate")
+                                <InputFile OnChange="@(e => Upload(leader.Id, e, true))" accept="image/*,.pdf" />
+                            </label>
+                        </div>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+        }
+    </MudGrid>
+}
+
+@code {
+    private List<LeaderDto>? _leaders;
+    private StructureDto? _structure;
+    private LookupsDto? _lookups;
+    private bool _loadFailed;
+    private bool _showForm;
+    private bool _saving;
+    private LeaderRequest _request = new();
+    private LeaderAssignmentRequest _assignment = new() { ScopeType = ScopeType.Team };
+    private DateTime? _birthDate = DateTime.Today.AddYears(-25);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _structure = await ApiErrors.TryLoadAsync(Api.GetStructureAsync);
+        _lookups = await ApiErrors.TryLoadAsync(Api.GetLookupsAsync);
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        _loadFailed = false;
+        _leaders = null;
+        try { _leaders = await Api.GetLeadersAsync() ?? []; }
+        catch (Exception) { _loadFailed = true; _leaders = []; }
+    }
+
+    private void ToggleForm() => _showForm = !_showForm;
+    private string Localized(string ar, string en) => Ui.Language == "ar" ? (string.IsNullOrWhiteSpace(ar) ? en : ar) : (string.IsNullOrWhiteSpace(en) ? ar : en);
+    private static string Initial(string value) => string.IsNullOrWhiteSpace(value) ? "?" : value[..1].ToUpperInvariant();
+    private static string ContactLine(params string?[] parts) => string.Join(" · ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
+
+    private IEnumerable<LookupDto> Positions() => _lookups?.LeadershipPositions.Where(x => x.SortOrder switch
+    {
+        1 or 2 => _assignment.ScopeType == ScopeType.Group,
+        3 or 4 => _assignment.ScopeType == ScopeType.Sector,
+        _ => _assignment.ScopeType == ScopeType.Team
+    }) ?? [];
+
+    private IEnumerable<(int Id, string Name)> Scopes() => _assignment.ScopeType switch
+    {
+        ScopeType.Group => _structure?.Groups.Select(x => (x.Id, Localized(x.NameAr, x.NameEn))) ?? [],
+        ScopeType.Sector => _structure?.Groups.SelectMany(x => x.Sectors).Select(x => (x.Id, Localized(x.NameAr, x.NameEn))) ?? [],
+        _ => _structure?.Groups.SelectMany(x => x.Sectors).SelectMany(x => x.Teams).Select(x => (x.Id, Localized(x.NameAr, x.NameEn))) ?? []
+    };
+
+    private void ScopeTypeChanged(int value)
+    {
+        _assignment.ScopeType = (ScopeType)value;
+        _assignment.ScopeId = 0;
+        _assignment.LeadershipPositionId = 0;
+    }
+
+    private async Task Create()
+    {
+        if (_saving) return;
+
+        var missing = new List<string>();
+        if (string.IsNullOrWhiteSpace(_request.FullNameEn)) missing.Add(Ui.T("EnglishFullName"));
+        if (string.IsNullOrWhiteSpace(_request.FullNameAr)) missing.Add(Ui.T("ArabicFullName"));
+        if (string.IsNullOrWhiteSpace(_request.Email)) missing.Add(Ui.T("Email"));
+        if (string.IsNullOrWhiteSpace(_request.Mobile)) missing.Add(Ui.T("Mobile"));
+        if (_request.GenderId <= 0) missing.Add(Ui.T("Gender"));
+        if (_birthDate is null) missing.Add(Ui.T("BirthDate"));
+        if (string.IsNullOrWhiteSpace(_request.TemporaryPassword)) missing.Add(Ui.T("TemporaryPassword"));
+        if (missing.Count > 0)
+        {
+            Snackbar.Add(string.Join(" ", missing.Select(m => string.Format(Ui.T("FieldRequired"), m))), Severity.Warning);
+            return;
+        }
+        if (_request.TemporaryPassword!.Length < 12)
+        {
+            Snackbar.Add(Ui.T("PasswordTooShort"), Severity.Warning);
+            return;
+        }
+
+        _request.Email = _request.Email.Trim();
+        _request.BirthDate = DateOnly.FromDateTime(_birthDate!.Value);
+
+        _saving = true;
+        try
+        {
+            using var response = await Api.CreateLeaderAsync(_request);
+            if (response.IsSuccessStatusCode)
+            {
+                Snackbar.Add(Ui.T("Saved"), Severity.Success);
+                _showForm = false;
+                _request = new();
+                _birthDate = DateTime.Today.AddYears(-25);
+                await Load();
+            }
+            else
+            {
+                Snackbar.Add(await ApiErrors.ReadAsync(response), Severity.Error);
+            }
+        }
+        catch (Exception)
+        {
+            Snackbar.Add(Ui.T("LoadFailed"), Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task Assign()
+    {
+        var missing = new List<string>();
+        if (_assignment.LeaderId <= 0) missing.Add(Ui.T("Leader"));
+        if (_assignment.ScopeId <= 0) missing.Add(Ui.T("ScopeItem"));
+        if (_assignment.LeadershipPositionId <= 0) missing.Add(Ui.T("Position"));
+        if (missing.Count > 0)
+        {
+            Snackbar.Add(string.Join(" ", missing.Select(m => string.Format(Ui.T("FieldRequired"), m))), Severity.Warning);
+            return;
+        }
+
+        using var response = await Api.AssignLeaderAsync(_assignment);
+        if (response.IsSuccessStatusCode)
+        {
+            Snackbar.Add(Ui.T("Saved"), Severity.Success);
+            await Load();
+        }
+        else
+        {
+            Snackbar.Add(await ApiErrors.ReadAsync(response), Severity.Error);
+        }
+    }
+
+    private async Task Upload(int id, InputFileChangeEventArgs e, bool certificate)
+    {
+        if (e.File.Size > 5 * 1024 * 1024)
+        {
+            Snackbar.Add(Ui.T("FileTooLarge"), Severity.Warning);
+            return;
+        }
+        using var response = await Api.UploadLeaderFileAsync(id, e.File, certificate);
+        if (response.IsSuccessStatusCode)
+        {
+            Snackbar.Add(Ui.T("Saved"), Severity.Success);
+            await Load();
+        }
+        else
+        {
+            Snackbar.Add(await ApiErrors.ReadAsync(response), Severity.Error);
+        }
+    }
+}

@@ -1,0 +1,152 @@
+@page "/dashboard"
+@attribute [Authorize(Roles = AppRoles.LeadershipRoles)]
+@inject ApiClient Api
+@inject UiStateService Ui
+
+<PageTitle>@Ui.T("Dashboard")</PageTitle>
+<div class="page-heading">
+    <div>
+        <MudText Typo="Typo.h4">@Ui.T("Dashboard")</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">@Ui.T("DashboardSubtitle")</MudText>
+    </div>
+    <MudIcon Icon="@Icons.Material.Filled.Dashboard" Size="Size.Large" Color="Color.Primary" />
+</div>
+
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="@Ui.T("Loading")" />
+}
+else if (_data is null)
+{
+    <MudPaper Class="pa-4 section-card" Elevation="1">
+        <div class="state-box">
+            <MudIcon Icon="@Icons.Material.Filled.ErrorOutline" Color="Color.Error" />
+            <MudText Typo="Typo.body1">@Ui.T("LoadFailed")</MudText>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Refresh" OnClick="Load">@Ui.T("Retry")</MudButton>
+        </div>
+    </MudPaper>
+}
+else
+{
+    <MudGrid Class="mb-4">
+        @foreach (var card in Cards())
+        {
+            <MudItem xs="12" sm="6" md="3">
+                <MudPaper Class="stat-card pa-4" Elevation="1">
+                    <MudIcon Icon="@card.Icon" Color="@card.Color" Size="Size.Large" />
+                    <div>
+                        <MudText Typo="Typo.h4">@card.Value</MudText>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">@card.Label</MudText>
+                    </div>
+                </MudPaper>
+            </MudItem>
+        }
+    </MudGrid>
+
+    <MudGrid>
+        <MudItem xs="12" lg="8">
+            <MudPaper Class="pa-4 section-card" Elevation="1">
+                <MudText Typo="Typo.h6" Class="mb-3">@Ui.T("TeamsOverview")</MudText>
+                @if (_data.Teams.Count == 0)
+                {
+                    <div class="state-box"><MudText Typo="Typo.body1">@Ui.T("NoData")</MudText></div>
+                }
+                else
+                {
+                    <MudTable Items="_data.Teams" Hover="true" Dense="true" Breakpoint="Breakpoint.Sm">
+                        <HeaderContent>
+                            <MudTh>@Ui.T("Team")</MudTh>
+                            <MudTh>@Ui.T("Members")</MudTh>
+                            <MudTh>@Ui.T("Meetings")</MudTh>
+                            <MudTh>@Ui.T("Attendance")</MudTh>
+                            <MudTh>@Ui.T("Collected")</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd DataLabel="@Ui.T("Team")"><span class="team-dot" style="background:@context.Color"></span>@Localized(context.NameAr, context.NameEn)</MudTd>
+                            <MudTd DataLabel="@Ui.T("Members")">@context.MemberCount</MudTd>
+                            <MudTd DataLabel="@Ui.T("Meetings")">@context.MeetingCount</MudTd>
+                            <MudTd DataLabel="@Ui.T("Attendance")">
+                                <MudProgressLinear Value="@((double)context.AttendanceRate)" Color="Color.Success" Rounded="true" />
+                                <small>@context.AttendanceRate%</small>
+                            </MudTd>
+                            <MudTd DataLabel="@Ui.T("Collected")">@context.CollectedAmount.ToString("N2")</MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                }
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" lg="4">
+            <MudPaper Class="pa-4 mb-4 section-card" Elevation="1">
+                <MudText Typo="Typo.h6">@Ui.T("Attendance")</MudText>
+                <MudChart T="double" ChartType="ChartType.Donut" InputData="_attendanceData" InputLabels="_attendanceLabels" Width="100%" Height="260px" />
+            </MudPaper>
+            <MudPaper Class="pa-4 section-card" Elevation="1">
+                <MudText Typo="Typo.h6" Class="mb-2">@Ui.T("BudgetByLeader")</MudText>
+                @if (_data.LeaderBudgets.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">@Ui.T("NoData")</MudText>
+                }
+                @foreach (var row in _data.LeaderBudgets)
+                {
+                    <div class="budget-row">
+                        <span>@Localized(row.LeaderNameAr, row.LeaderNameEn)</span>
+                        <strong dir="ltr">@row.Balance.ToString("N2") (@row.PercentageOfTotal%)</strong>
+                    </div>
+                }
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12">
+            <MudPaper Class="pa-4 section-card" Elevation="1">
+                <MudText Typo="Typo.h6" Class="mb-2">@Ui.T("FrequentlyAbsent")</MudText>
+                @if (_data.FrequentlyAbsentMembers.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">@Ui.T("NoData")</MudText>
+                }
+                <div class="chip-list">
+                    @foreach (var member in _data.FrequentlyAbsentMembers)
+                    {
+                        <MudChip T="string" Icon="@Icons.Material.Filled.PersonOff" Color="Color.Warning">@Localized(member.FullNameAr, member.FullNameEn)</MudChip>
+                    }
+                </div>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    private DashboardDto? _data;
+    private bool _loading = true;
+    private double[] _attendanceData = [0, 0];
+    private string[] _attendanceLabels = [];
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        _loading = true;
+        try
+        {
+            _data = await Api.GetDashboardAsync();
+            _attendanceLabels = [Ui.T("Present"), Ui.T("Absent")];
+            _attendanceData = _data is null ? [0, 0] : [(double)_data.OverallAttendanceRate, (double)(100 - _data.OverallAttendanceRate)];
+        }
+        catch (Exception)
+        {
+            _data = null;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private string Localized(string ar, string en) => Ui.Language == "ar" ? (string.IsNullOrWhiteSpace(ar) ? en : ar) : (string.IsNullOrWhiteSpace(en) ? ar : en);
+
+    private IEnumerable<(string Label, string Value, string Icon, Color Color)> Cards() =>
+    [
+        (Ui.T("ActiveMembers"), _data!.ActiveMemberCount.ToString(), Icons.Material.Filled.Groups, Color.Primary),
+        (Ui.T("Teams"), _data.TeamCount.ToString(), Icons.Material.Filled.Flag, Color.Secondary),
+        (Ui.T("Leaders"), _data.LeaderCount.ToString(), Icons.Material.Filled.SupervisorAccount, Color.Info),
+        (Ui.T("TotalBudget"), _data.TotalBudget.ToString("N2"), Icons.Material.Filled.AccountBalanceWallet, Color.Success)
+    ];
+}

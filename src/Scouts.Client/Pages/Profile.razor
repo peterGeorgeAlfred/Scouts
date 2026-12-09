@@ -1,0 +1,97 @@
+@page "/profile"
+@attribute [Authorize]
+@inject ApiClient Api
+@inject UiStateService Ui
+@inject ISnackbar Snackbar
+
+<PageTitle>@Ui.T("Profile")</PageTitle>
+<div class="page-heading">
+    <div>
+        <MudText Typo="Typo.h4">@Ui.T("Profile")</MudText>
+    </div>
+</div>
+
+@if (_loadFailed)
+{
+    <MudPaper Class="pa-6 section-card" Elevation="1">
+        <div class="state-box">
+            <MudIcon Icon="@Icons.Material.Filled.ErrorOutline" Color="Color.Error" />
+            <MudText Typo="Typo.body1">@Ui.T("LoadFailed")</MudText>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Refresh" OnClick="Load">@Ui.T("Retry")</MudButton>
+        </div>
+    </MudPaper>
+}
+else if (_profile is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="@Ui.T("Loading")" />
+}
+else
+{
+    <MudPaper Class="pa-6 profile-card section-card" Elevation="2">
+        <div class="person-cell mb-4">
+            @if (!string.IsNullOrWhiteSpace(_profile.ProfileImageUrl))
+            {
+                <MudAvatar Size="Size.Large" Image="@Api.FileUrl(_profile.ProfileImageUrl)" Alt="@Localized(_profile.FullNameAr, _profile.FullNameEn)" />
+            }
+            else
+            {
+                <MudAvatar Size="Size.Large" Color="Color.Primary">@Initial(_profile.FullNameEn)</MudAvatar>
+            }
+            <div>
+                <MudText Typo="Typo.h5">@Localized(_profile.FullNameAr, _profile.FullNameEn)</MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary">@ContactLine(_profile.Email, _profile.Mobile)</MudText>
+                <MudChip T="string" Size="Size.Small" Color="Color.Info">@_profile.AccountType</MudChip>
+            </div>
+        </div>
+        <div class="upload-row">
+            <label class="upload-button">
+                @Ui.T("ProfilePhoto")
+                <InputFile OnChange="@(e => Upload(e, false))" accept="image/*" />
+            </label>
+            @if (_profile.AccountType == "Leader")
+            {
+                <label class="upload-button">
+                    @Ui.T("BirthCertificate")
+                    <InputFile OnChange="@(e => Upload(e, true))" accept="image/*,.pdf" />
+                </label>
+            }
+        </div>
+    </MudPaper>
+}
+
+@code {
+    private CurrentProfileDto? _profile;
+    private bool _loadFailed;
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        _loadFailed = false;
+        try { _profile = await Api.GetProfileAsync(); }
+        catch (Exception) { _loadFailed = true; }
+    }
+
+    private string Localized(string ar, string en) => Ui.Language == "ar" ? (string.IsNullOrWhiteSpace(ar) ? en : ar) : (string.IsNullOrWhiteSpace(en) ? ar : en);
+    private static string Initial(string value) => string.IsNullOrWhiteSpace(value) ? "?" : value[..1].ToUpperInvariant();
+    private static string ContactLine(params string?[] parts) => string.Join(" · ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
+
+    private async Task Upload(InputFileChangeEventArgs e, bool certificate)
+    {
+        if (e.File.Size > 5 * 1024 * 1024)
+        {
+            Snackbar.Add(Ui.T("FileTooLarge"), Severity.Warning);
+            return;
+        }
+        using var response = await Api.UploadOwnFileAsync(e.File, certificate);
+        if (response.IsSuccessStatusCode)
+        {
+            Snackbar.Add(Ui.T("Saved"), Severity.Success);
+            await Load();
+        }
+        else
+        {
+            Snackbar.Add(await ApiErrors.ReadAsync(response), Severity.Error);
+        }
+    }
+}

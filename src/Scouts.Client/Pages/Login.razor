@@ -1,0 +1,86 @@
+@page "/login"
+@layout EmptyLayout
+@attribute [AllowAnonymous]
+@inject AuthService Auth
+@inject UiStateService Ui
+@inject NavigationManager Navigation
+
+<PageTitle>@Ui.T("SignIn") - @Ui.T("AppName")</PageTitle>
+<MudPaper Elevation="8" Class="login-card pa-8">
+    <div class="d-flex justify-center mb-4"><img src="icons/icon-192.png" alt="" class="login-logo" /></div>
+    <MudText Typo="Typo.h4" Align="Align.Center" Class="mb-1">@Ui.T("AppName")</MudText>
+    <MudText Typo="Typo.body2" Align="Align.Center" Color="Color.Secondary" Class="mb-6">@Ui.T("LoginSubtitle")</MudText>
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4" role="alert">@_error</MudAlert>
+    }
+    <form @onsubmit="SignIn" @onsubmit:preventDefault="true" novalidate>
+        <MudForm @ref="_form" ValidationDelay="0">
+            <MudTextField @bind-Value="_email" Label="@Ui.T("Email")" Variant="Variant.Outlined" Required="true"
+                          RequiredError="@Ui.T("Required")" InputType="InputType.Email" Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Email" AutoComplete="username" Class="mb-3" />
+            <MudTextField @bind-Value="_password" Label="@Ui.T("Password")" Variant="Variant.Outlined" Required="true"
+                          RequiredError="@Ui.T("Required")" InputType="@(_showPassword ? InputType.Text : InputType.Password)"
+                          Adornment="Adornment.End" AdornmentIcon="@(_showPassword ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)"
+                          OnAdornmentClick="TogglePassword" AutoComplete="current-password" Class="mb-4" />
+            <MudButton FullWidth="true" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large"
+                       ButtonType="ButtonType.Submit" Disabled="_busy">
+                @(_busy ? Ui.T("SigningIn") : Ui.T("SignIn"))
+            </MudButton>
+        </MudForm>
+    </form>
+</MudPaper>
+
+@code {
+    [SupplyParameterFromQuery] public string? ReturnUrl { get; set; }
+    private MudForm? _form;
+    private string _email = string.Empty;
+    private string _password = string.Empty;
+    private string? _error;
+    private bool _busy;
+    private bool _showPassword;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // This layout does not load translations, so load them here.
+            await Ui.InitializeAsync();
+            StateHasChanged();
+        }
+    }
+
+    private void TogglePassword() => _showPassword = !_showPassword;
+
+    private async Task SignIn()
+    {
+        if (_busy || _form is null) return;
+        await _form.Validate();
+        if (!_form.IsValid) return;
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            var result = await Auth.LoginAsync(_email.Trim(), _password);
+            if (!result.Success)
+            {
+                _error = string.IsNullOrWhiteSpace(result.Error) ? Ui.T("InvalidCredentials") : result.Error;
+                return;
+            }
+            Navigation.NavigateTo(IsSafeLocalPath(ReturnUrl) ? ReturnUrl! : "/");
+        }
+        catch (Exception)
+        {
+            _error = Ui.T("SignInFailed");
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    // Only allow redirects to paths inside this app, never to other sites.
+    private static bool IsSafeLocalPath(string? url) =>
+        !string.IsNullOrWhiteSpace(url) && url.StartsWith('/') && !url.StartsWith("//") && !url.StartsWith("/\\") && !url.StartsWith("/login", StringComparison.OrdinalIgnoreCase);
+}

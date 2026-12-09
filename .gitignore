@@ -1,0 +1,15 @@
+# Build output
+**/bin/
+**/obj/
+
+# IDE / tooling
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+.claude/settings.local.json
+
+# Runtime uploads (keep the folder only)
+src/Scouts.Api/wwwroot/uploads/*
+!src/Scouts.Api/wwwroot/uploads/.gitkeep

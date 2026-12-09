@@ -1,0 +1,25 @@
+@inject UiStateService Ui
+
+<CascadingAuthenticationState>
+    <Router AppAssembly="@typeof(App).Assembly">
+        <Found Context="routeData">
+            <AuthorizeRouteView RouteData="routeData" DefaultLayout="@typeof(MainLayout)">
+                <NotAuthorized><RedirectToLogin /></NotAuthorized>
+            </AuthorizeRouteView>
+            <FocusOnNavigate RouteData="routeData" Selector="h4" />
+        </Found>
+        <NotFound>
+            <PageTitle>@Ui.T("PageNotFound")</PageTitle>
+            <LayoutView Layout="@typeof(MainLayout)">
+                <MudPaper Class="pa-4 section-card" Elevation="1">
+                    <div class="state-box">
+                        <MudIcon Icon="@Icons.Material.Filled.SearchOff" />
+                        <MudText Typo="Typo.h5">404</MudText>
+                        <MudText Typo="Typo.body1">@Ui.T("PageNotFound")</MudText>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Href="/" StartIcon="@Icons.Material.Filled.Home">@Ui.T("BackToDashboard")</MudButton>
+                    </div>
+                </MudPaper>
+            </LayoutView>
+        </NotFound>
+    </Router>
+</CascadingAuthenticationState>
