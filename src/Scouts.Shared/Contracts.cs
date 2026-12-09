@@ -78,7 +78,7 @@ public sealed class MemberRequest
 }
 
 public sealed record LeaderDto(int Id, string FullNameAr, string FullNameEn, string Mobile, string? Email, int GenderId, string? ProfileImageUrl, string? BirthCertificateUrl, IReadOnlyList<LeaderAssignmentDto> Assignments,
-    DateOnly BirthDate = default, DateOnly JoinDate = default, string? NationalId = null, string? Address = null);
+    DateOnly BirthDate, DateOnly JoinDate, string? NationalId, string? Address);
 // ScopeNameAr/En = name of the group/sector/team the assignment points to (filled by the API).
 public sealed record LeaderAssignmentDto(int Id, ScopeType ScopeType, int ScopeId, int LeadershipPositionId, string PositionAr, string PositionEn, string RoleName, string ScopeNameAr = "", string ScopeNameEn = "");
 public sealed class LeaderRequest
