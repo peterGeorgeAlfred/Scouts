@@ -1,0 +1,5 @@
+New-NetFirewallRule -DisplayName "QuizLan 5555" -Direction Inbound -Protocol TCP -LocalPort 5555 -Action Allow -Profile Private,Domain
+
+Get-NetConnectionProfile
+Set-NetConnectionProfile -InterfaceAlias "Wi-Fi" -NetworkCategory Private
+
