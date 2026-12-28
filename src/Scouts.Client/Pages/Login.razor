@@ -19,11 +19,11 @@
     <MudForm @ref="_form" ValidationDelay="0">
             <MudTextField @bind-Value="_email" Label="@Ui.T("Email")" Variant="Variant.Outlined" Required="true"
                           RequiredError="@Ui.T("Required")" InputType="InputType.Email" Adornment="Adornment.Start"
-                          AdornmentIcon="@Icons.Material.Filled.Email" UserAttributes="@(new Dictionary<string, object?> { ["autocomplete"] = "username" })" Class="mb-3" />
+                          AdornmentIcon="@Icons.Material.Filled.Email" UserAttributes="@(new Dictionary<string, object?> { ["autocomplete"] = "username" })" Class="mb-3 ltr-input" />
             <MudTextField @bind-Value="_password" Label="@Ui.T("Password")" Variant="Variant.Outlined" Required="true"
                           RequiredError="@Ui.T("Required")" InputType="@(_showPassword ? InputType.Text : InputType.Password)"
                           Adornment="Adornment.End" AdornmentIcon="@(_showPassword ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)"
-                          OnAdornmentClick="TogglePassword" OnKeyDown="@(e => e.Key == "Enter" ? SignIn() : Task.CompletedTask)" Immediate="true" UserAttributes="@(new Dictionary<string, object?> { ["autocomplete"] = "current-password" })" Class="mb-4" />
+                          OnAdornmentClick="TogglePassword" OnKeyDown="@(e => e.Key == "Enter" ? SignIn() : Task.CompletedTask)" Immediate="true" UserAttributes="@(new Dictionary<string, object?> { ["autocomplete"] = "current-password" })" Class="mb-4 ltr-input" />
             <MudButton FullWidth="true" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large"
                        ButtonType="ButtonType.Button" OnClick="SignIn" Disabled="_busy">
                 @(_busy ? Ui.T("SigningIn") : Ui.T("SignIn"))

@@ -30,7 +30,7 @@ else
             <MudItem xs="12">
                 <MudPaper Class="pa-4 section-card" Elevation="1">
                     <MudText Typo="Typo.h5">@N(group.NameAr, group.NameEn)</MudText>
-                    <MudText Typo="Typo.caption" Color="Color.Secondary">@string.Join(" · ", new[] { group.Address, group.Phone }.Where(x => !string.IsNullOrWhiteSpace(x)))</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">@group.Address@if (!string.IsNullOrWhiteSpace(group.Phone)) { <text>@(string.IsNullOrWhiteSpace(group.Address) ? "" : " · ")<span dir="ltr">@group.Phone</span></text> }</MudText>
                     <MudGrid Class="mt-2">
                         @foreach (var sector in group.Sectors)
                         {

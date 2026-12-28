@@ -7,10 +7,11 @@
 
 @* MudRTLProvider flips every MudBlazor component (drawer side, paddings, icons, inputs) for Arabic. *@
 <MudThemeProvider Theme="AppTheme.Theme" IsDarkMode="@Ui.IsDark" />
-<MudPopoverProvider />
-<MudDialogProvider CloseButton="true" MaxWidth="MaxWidth.Medium" FullWidth="true" />
-<MudSnackbarProvider />
+@* Popover/Dialog/Snackbar providers MUST stay inside MudRTLProvider, otherwise dialogs, dropdowns and pickers stay LTR. *@
 <MudRTLProvider RightToLeft="@Ui.IsRtl">
+    <MudPopoverProvider />
+    <MudDialogProvider CloseButton="true" MaxWidth="MaxWidth.Medium" FullWidth="true" />
+    <MudSnackbarProvider />
     <MudLayout>
         <MudAppBar Elevation="1" Color="Color.Primary" Dense="true">
             <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="ToggleDrawer" aria-label="@Ui.T("OpenMenu")" />

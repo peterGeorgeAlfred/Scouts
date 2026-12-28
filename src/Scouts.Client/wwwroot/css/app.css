@@ -105,3 +105,8 @@ html[lang="ar"] body { line-height:1.7; }
 @media (max-width:600px) {
     .search-box, .filter-select { max-width:none; flex-basis:100%; }
 }
+
+/* MudBlazor gives inputs line-height 1.1876em and labels 1.15rem + overflow:hidden: tall Arabic letters and dots get cut off.
+   The label margin offsets its taller line so it stays on the field border. */
+html[lang="ar"] .mud-input { line-height:1.6em; }
+html[lang="ar"] .mud-input-control > .mud-input-control-input-container > .mud-input-label.mud-input-label-inputcontrol { line-height:1.6rem; margin-top:-.225rem; }

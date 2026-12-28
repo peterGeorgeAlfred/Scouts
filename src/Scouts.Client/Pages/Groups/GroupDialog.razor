@@ -4,7 +4,7 @@
         <MudGrid>
             <MudItem xs="12" sm="6"><MudTextField @bind-Value="_r.NameAr" Label="@T("ArabicName")" Variant="Variant.Outlined" Required="true" RequiredError="@T("Required")" /></MudItem>
             <MudItem xs="12" sm="6"><MudTextField @bind-Value="_r.NameEn" Label="@T("EnglishName")" Variant="Variant.Outlined" Required="true" RequiredError="@T("Required")" /></MudItem>
-            <MudItem xs="12" sm="6"><MudTextField @bind-Value="_r.Phone" Label="@T("Phone")" Variant="Variant.Outlined" InputType="InputType.Telephone" /></MudItem>
+            <MudItem xs="12" sm="6"><MudTextField @bind-Value="_r.Phone" Label="@T("Phone")" Variant="Variant.Outlined" InputType="InputType.Telephone" Class="ltr-input" /></MudItem>
             <MudItem xs="12" sm="6"><MudTextField @bind-Value="_r.Address" Label="@T("Address")" Variant="Variant.Outlined" /></MudItem>
         </MudGrid>
     </DialogContent>

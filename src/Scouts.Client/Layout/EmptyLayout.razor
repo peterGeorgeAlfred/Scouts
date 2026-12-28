@@ -3,10 +3,11 @@
 @inject UiStateService Ui
 @* Used by the login page. Same theme + RTL handling as MainLayout. *@
 <MudThemeProvider Theme="AppTheme.Theme" IsDarkMode="@Ui.IsDark" />
-<MudPopoverProvider />
-<MudDialogProvider />
-<MudSnackbarProvider />
+@* Providers inside MudRTLProvider so popovers/dialogs flip too (see MainLayout). *@
 <MudRTLProvider RightToLeft="@Ui.IsRtl">
+    <MudPopoverProvider />
+    <MudDialogProvider />
+    <MudSnackbarProvider />
     <div class="auth-shell">
         <div class="auth-lang"><LanguageSwitch /></div>
         @Body

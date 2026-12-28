@@ -4,7 +4,7 @@
 - Texts: `src/Scouts.Client/Resources/en.json` and `ar.json`, embedded into the DLL (`<EmbeddedResource>` in the csproj). Loaded once → switching is instant, works offline, no HTTP call, no page reload.
 - `UiStateService` holds the language, sets `CultureInfo` (`en-US` / `ar-EG` – Gregorian calendar; `ar-SA` would switch date pickers to Hijri), sets `<html lang dir>` via JS, and raises `Changed`.
 - `AppComponentBase` subscribes to `Changed` and re-renders → every page and component updates at once.
-- Layouts wrap everything in `<MudRTLProvider RightToLeft="@Ui.IsRtl">` so MudBlazor flips drawer, inputs, icons, pager.
+- Layouts wrap everything in `<MudRTLProvider RightToLeft="@Ui.IsRtl">` so MudBlazor flips drawer, inputs, icons, pager. `MudPopoverProvider`, `MudDialogProvider` and `MudSnackbarProvider` must sit **inside** it, or dialogs, dropdowns and pickers stay LTR.
 - Saved language is applied in `Program.cs` **before** the first render (no English flash).
 - Standard API also available: `@inject IStringLocalizer L` → `@L["Key"]` (`JsonStringLocalizer`).
 - `BlazorWebAssemblyLoadAllGlobalizationData=true` in the csproj: needed for `ar-EG` number/date formats after switching at runtime.

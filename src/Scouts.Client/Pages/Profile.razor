@@ -36,7 +36,7 @@ else
             }
             <div>
                 <MudText Typo="Typo.h5">@Localized(_profile.FullNameAr, _profile.FullNameEn)</MudText>
-                <MudText Typo="Typo.body2" Color="Color.Secondary">@ContactLine(_profile.Email, _profile.Mobile)</MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary"><span dir="ltr">@_profile.Email</span>@if (!string.IsNullOrWhiteSpace(_profile.Mobile)) { <text> · <span dir="ltr">@_profile.Mobile</span></text> }</MudText>
                 <MudChip T="string" Size="Size.Small" Color="Color.Info">@_profile.AccountType</MudChip>
             </div>
         </div>
@@ -71,7 +71,6 @@ else
 
     private string Localized(string ar, string en) => Ui.Language == "ar" ? (string.IsNullOrWhiteSpace(ar) ? en : ar) : (string.IsNullOrWhiteSpace(en) ? ar : en);
     private static string Initial(string value) => string.IsNullOrWhiteSpace(value) ? "?" : value[..1].ToUpperInvariant();
-    private static string ContactLine(params string?[] parts) => string.Join(" · ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
 
     private async Task Upload(InputFileChangeEventArgs e, bool certificate)
     {
