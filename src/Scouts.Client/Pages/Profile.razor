@@ -76,16 +76,11 @@ else
             Snackbar.Add(Ui.T("FileTooLarge"), Severity.Warning);
             return;
         }
-        using var response = await Api.UploadAsync($"api/auth/profile/{(certificate ? "birth-certificate" : "image")}", e.File);
-        if (response.IsSuccessStatusCode)
+        // SendAsync never throws: a server outage shows a friendly message instead of crashing the page.
+        if (await SendAsync(() => Api.UploadAsync($"api/auth/profile/{(certificate ? "birth-certificate" : "image")}", e.File)))
         {
-            Snackbar.Add(Ui.T("Saved"), Severity.Success);
             await Load();
             await ProfileState.RefreshAsync();
-        }
-        else
-        {
-            Snackbar.Add(await ApiErrors.ReadAsync(response), Severity.Error);
         }
     }
 }

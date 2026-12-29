@@ -156,7 +156,7 @@ else
             var newId = await response.Content.ReadFromJsonAsync<int>();
             Nav.NavigateTo($"leaders/{newId}"); // stay on the leader to add assignments
         }
-        catch (Exception) { Snackbar.Add(T("LoadFailed"), Severity.Error); }
+        catch (Exception ex) { Snackbar.Add(ErrorText(ex), Severity.Error); }
         finally { _saving = false; }
     }
 

@@ -1,0 +1,30 @@
+@* Friendly replacement for Blazor's default "An unhandled error has occurred" bar.
+   Shown by the <ErrorBoundary> around @Body in the layouts when a page throws while rendering or in an event handler.
+   The exception is already logged to the browser console by ErrorBoundary. The user gets a translated message,
+   "Try again" (re-creates the page) and "Back to home". Exception details are shown only in DEBUG builds. *@
+<MudPaper Class="pa-6 section-card" Elevation="1">
+    <div class="state-box" role="alert">
+        <MudIcon Icon="@(IsConnection ? Icons.Material.Filled.CloudOff : Icons.Material.Filled.ErrorOutline)" Color="Color.Error" />
+        <MudText Typo="Typo.h6">@T("ErrorTitle")</MudText>
+        <MudText Typo="Typo.body1">@(IsConnection ? ApiErrors.Describe(Exception!) : T("ErrorPageText"))</MudText>
+        <div class="d-flex gap-2 flex-wrap justify-center">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Refresh" OnClick="OnRetry">@T("Retry")</MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Home" Href="/">@T("BackToDashboard")</MudButton>
+        </div>
+        @if (ShowDetails && Exception is not null)
+        {
+            <details class="error-details"><summary>Details (debug build only)</summary><pre>@Exception.GetType().Name: @Exception.Message</pre></details>
+        }
+    </div>
+</MudPaper>
+@code {
+    [Parameter] public Exception? Exception { get; set; }
+    [Parameter] public EventCallback OnRetry { get; set; }
+
+    private bool IsConnection => Exception is HttpRequestException or TaskCanceledException;
+#if DEBUG
+    private const bool ShowDetails = true;
+#else
+    private const bool ShowDetails = false;
+#endif
+}

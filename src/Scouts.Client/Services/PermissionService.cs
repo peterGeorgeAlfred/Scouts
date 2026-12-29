@@ -15,14 +15,17 @@ public sealed class PermissionService(HttpClient http)
 
     public bool IsAnyLeader => Current.IsSuperAdmin || Current.TeamIds.Count > 0 || Current.SectorIds.Count > 0 || Current.GroupIds.Count > 0;
 
+    /// <summary>True when the last load failed (e.g. server down at startup): MainLayout reloads when the connection is restored.</summary>
+    public bool LoadFailed { get; private set; }
+
     public async Task EnsureLoadedAsync()
     {
         if (Loaded) return;
-        try { Current = await http.GetFromJsonAsync<PermissionsDto>("api/auth/permissions") ?? PermissionsDto.None; }
-        catch { Current = PermissionsDto.None; }
+        try { Current = await http.GetFromJsonAsync<PermissionsDto>("api/auth/permissions") ?? PermissionsDto.None; LoadFailed = false; }
+        catch { Current = PermissionsDto.None; LoadFailed = true; }
         Loaded = true;
     }
 
     /// <summary>Call after login/logout or after changing your own assignments.</summary>
-    public void Reset() { Current = PermissionsDto.None; Loaded = false; }
+    public void Reset() { Current = PermissionsDto.None; Loaded = false; LoadFailed = false; }
 }

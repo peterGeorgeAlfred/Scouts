@@ -65,6 +65,29 @@ Lists accept `page` (1-based), `pageSize` (max 200), `search` and return `PagedR
 Rule of thumb: ≤ 6 fields → dialog; more fields or sub-sections → dedicated edit page.
 
 ## Shared client building blocks
-- `AppComponentBase` – T(), N(), Text() for selects, SendAsync() (API call + snackbar), ConfirmDeleteAsync(), Require() (required-field check), auto re-render on language change.
+- `AppComponentBase` – T(), N(), Text() for selects, SendAsync() (API call + snackbar, never throws), ErrorText(ex) (friendly text for a catch), ConfirmDeleteAsync(), Require() (required-field check), auto re-render on language change.
 - `PagedTable<TItem>` – search box (debounced), filter slot, server paging, empty/error states, localized pager.
 - `PageHeader`, `RowActions` (edit/delete + extra buttons, `CanEdit/CanDelete`), `PersonCell` (avatar+name), `TeamSelect` (scoped team dropdown).
+
+## Error handling (global – don't add per-page plumbing)
+Goal: the user never sees a raw exception, a stack trace, an HTML error page or Blazor's yellow "unhandled error" bar; every message is translated (en/ar).
+
+**API** – `Services/GlobalExceptionHandler.cs` (+ `AddProblemDetails`, `UseExceptionHandler`, `UseStatusCodePages` in Program.cs):
+every error is ProblemDetails JSON. DB unreachable → 503, `DbUpdateException` → 409, bad body → 400, anything else → 500 (logged). No stack traces; `Detail` only in Development. `GET /health` is healthy only when the DB answers.
+
+**Client** – all in `Services/`, wired in Program.cs:
+| Piece | Job |
+|---|---|
+| `ApiHttpHandler` | the HttpClient pipeline: bearer token, 30s timeout (2 min uploads), detects "server unreachable" → throws `ServerUnavailableException`, refreshes the token on 401 and resends once |
+| `ServerStatus` | online/offline; pings `/health` (3, 5, 10, then every 15s) while offline; tells "no internet" from "server down" |
+| `TokenRefresher` | single-flight `identity/refresh`; rejected → `SessionExpired` → MainLayout signs out → `login?expired=true` |
+| `ApiErrors` | `ReadAsync(response)` / `Describe(exception)` → translated friendly text (keys `Error_*`, `SessionExpired`, `Forbidden`) |
+| `ServerStatusBanner` (Components) | banner in both layouts while offline + "Retry now"; "Connection restored" snackbar |
+| `ErrorBoundary` + `ErrorView` (layouts) | a page that throws shows a friendly card with "Try again"; recovered on navigation and when the connection returns |
+| `#blazor-error-ui` (index.html) | last resort only, bilingual |
+
+Rules for pages:
+- Calls that change data: `await SendAsync(() => Api.PostAsync(...))` – never throws, shows the right message.
+- Your own `catch`: `catch (Exception ex) { Snackbar.Add(ErrorText(ex), Severity.Error); }` (or set a `_loadFailed` flag and show `LoadFailed` + Retry). Never show `ex.Message`.
+- Non-success response you handle yourself: `await ApiErrors.ReadAsync(response)`.
+- Only a real 401 (after the refresh failed) signs the user out. Server down keeps the tokens and uses the cached user (`currentUser` in localStorage), so the app still opens offline; MainLayout reloads permissions + page when the connection is restored.

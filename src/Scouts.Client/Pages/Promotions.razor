@@ -151,9 +151,9 @@
                 Snackbar.Add(await ApiErrors.ReadAsync(response), Severity.Error);
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            Snackbar.Add(Ui.T("LoadFailed"), Severity.Error);
+            Snackbar.Add(ErrorText(ex), Severity.Error);
         }
         finally
         {

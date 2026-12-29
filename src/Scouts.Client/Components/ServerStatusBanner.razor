@@ -1,0 +1,43 @@
+@* Global connection banner, rendered once in each layout (MainLayout, EmptyLayout).
+   Shown while ServerStatus.IsOffline: "no internet" or "can't reach the server", in the current language, with "Retry now".
+   ServerStatus keeps retrying by itself; when the API answers again the banner disappears and "Connection restored" pops up.
+   role="alert" so screen readers announce it. *@
+@implements IDisposable
+@inject ServerStatus Status
+
+@if (Status.IsOffline)
+{
+    <div class="server-banner" role="alert" aria-live="assertive">
+        <MudIcon Icon="@(Status.NoInternet ? Icons.Material.Filled.WifiOff : Icons.Material.Filled.CloudOff)" Size="Size.Small" />
+        <span class="server-banner-text">@T(Status.NoInternet ? "Error_NoInternet" : "Error_ServerDown")</span>
+        <MudButton Variant="Variant.Text" Color="Color.Inherit" Size="Size.Small" OnClick="RetryAsync" Disabled="_checking"
+                   StartIcon="@Icons.Material.Filled.Refresh" Class="server-banner-retry">@T("RetryNow")</MudButton>
+    </div>
+}
+
+@code {
+    private bool _checking;
+
+    protected override void OnInitialized()
+    {
+        Status.Changed += OnChanged;
+        Status.Restored += OnRestored;
+    }
+
+    private async Task RetryAsync()
+    {
+        _checking = true;
+        await Status.CheckNowAsync();
+        _checking = false;
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    private void OnRestored() => InvokeAsync(() => Snackbar.Add(T("ConnectionRestored"), Severity.Success));
+
+    public override void Dispose()
+    {
+        Status.Changed -= OnChanged;
+        Status.Restored -= OnRestored;
+        base.Dispose();
+    }
+}

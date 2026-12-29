@@ -4,6 +4,8 @@
 @inject AuthService Auth
 @inject PermissionService Perms
 @inject NavigationManager Navigation
+@inject ServerStatus Status
+@inject TokenRefresher Refresher
 
 @* MudRTLProvider flips every MudBlazor component (drawer side, paddings, icons, inputs) for Arabic. *@
 <MudThemeProvider Theme="AppTheme.Theme" IsDarkMode="@Ui.IsDark" />
@@ -42,8 +44,17 @@
             </MudDrawer>
         </MudHidden>
         <MudMainContent>
+            <ServerStatusBanner />
             <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="app-content">
-                @if (Perms.Loaded) { @Body }
+                @if (Perms.Loaded)
+                {
+                    @* A page that throws shows ErrorView (friendly, translated) instead of Blazor's yellow error bar;
+                       the menus stay usable. Recovered on every navigation (OnParametersSet) and when the connection comes back. *@
+                    <ErrorBoundary @ref="_errorBoundary">
+                        <ChildContent>@Body</ChildContent>
+                        <ErrorContent Context="exception"><ErrorView Exception="exception" OnRetry="RecoverPage" /></ErrorContent>
+                    </ErrorBoundary>
+                }
                 else { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
             </MudContainer>
         </MudMainContent>
@@ -53,13 +64,51 @@
 
 @code {
     private bool _drawerOpen = true;
+    private ErrorBoundary? _errorBoundary;
+
     protected override async Task OnInitializedAsync()
     {
         Ui.Changed += OnUiChanged;
+        Status.Restored += OnConnectionRestored;
+        Refresher.SessionExpired += OnSessionExpired;
         await Perms.EnsureLoadedAsync(); // pages read Perms.Current synchronously
     }
+
+    // Body changes on every navigation: leave the error screen when the user goes to another page.
+    protected override void OnParametersSet() => _errorBoundary?.Recover();
+
+    private void RecoverPage() => _errorBoundary?.Recover();
+
+    private void OnConnectionRestored() => InvokeAsync(async () =>
+    {
+        _errorBoundary?.Recover();
+        if (Perms.LoadFailed)
+        {
+            // Started while the server was down: menus and page were built without permissions. Reset -> the layout
+            // drops NavMenu/BottomNav/@Body (progress bar) and creates them again, so every page loads its data fresh.
+            Perms.Reset();
+            StateHasChanged();
+            await Perms.EnsureLoadedAsync();
+        }
+        StateHasChanged();
+    });
+
+    // Refresh token rejected (signed out elsewhere, expired): sign out and tell the user on the login page.
+    private void OnSessionExpired() => InvokeAsync(async () =>
+    {
+        var returnUrl = Uri.EscapeDataString(new Uri(Navigation.Uri).PathAndQuery);
+        await Auth.LogoutAsync();
+        Navigation.NavigateTo($"login?expired=true&returnUrl={returnUrl}");
+    });
+
     private void OnUiChanged() => InvokeAsync(StateHasChanged);
     private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
     private async Task Logout() { await Auth.LogoutAsync(); Navigation.NavigateTo("login", true); }
-    public void Dispose() => Ui.Changed -= OnUiChanged;
+
+    public void Dispose()
+    {
+        Ui.Changed -= OnUiChanged;
+        Status.Restored -= OnConnectionRestored;
+        Refresher.SessionExpired -= OnSessionExpired;
+    }
 }

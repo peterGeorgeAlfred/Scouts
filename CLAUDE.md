@@ -34,6 +34,7 @@ After changing client code, restart the client and hard-reload the browser (the 
 7. Write short comments explaining *why* (rules, traps) at the top of each file/class – this codebase is maintained by different models; comments are the hand-off.
 8. Keep DTO projections in one place (`Mappings.cs` or a static `Map` in the controller). `MemberDto` is only built in `Mappings.Member`.
 9. **Mobile first.** Design for a 390px phone first, then widen. `app.css` base rules = phone, `min-width` queries for 600px/960px. Below 960px there is no drawer: `BottomNav` (4 shortcuts + "More" sheet) replaces it. Use `PageHeader AddText/AddHref|OnAdd` for the create button (becomes a floating button on phones), `BackHref` for back, `cell-title`/`cell-actions`/`cell-block` on `MudTd`, `.form-actions` for Save/Cancel. Menu pages are listed once in `Layout/NavItems.cs`. See `docs/HOW-TO-ADD-A-PAGE.md`.
+10. **Errors are handled globally – never show raw exceptions.** API: `GlobalExceptionHandler` returns ProblemDetails. Client: `ApiHttpHandler` (server down, timeout, token refresh) + `ServerStatusBanner` + `ErrorBoundary`/`ErrorView` in the layouts. In pages use `SendAsync(...)` for changes and `ErrorText(ex)` / `ApiErrors.ReadAsync(response)` for messages (translated). See `docs/ARCHITECTURE.md` "Error handling".
 
 ## Folder map
 ```

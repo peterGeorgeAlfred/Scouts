@@ -14,12 +14,21 @@
 </head>
 <body>
     <div id="app"><div class="app-loading"><img src="icons/icon-192.png" alt="" /><div class="loader"></div></div></div>
-    <div id="blazor-error-ui">An unexpected error occurred. <a href="." class="reload">Reload</a><span class="dismiss">×</span></div>
+    <!-- LAST RESORT only: Blazor shows this when an error escapes every ErrorBoundary (e.g. inside a layout).
+         Normal page errors show the friendly ErrorView instead. Both languages are here; app.css shows the one
+         matching <html lang> (set by UiStateService), because translations may not be available at this point. -->
+    <div id="blazor-error-ui" role="alert">
+        <span data-lang="en">Something went wrong. Please reload the page.</span>
+        <span data-lang="ar">حدث خطأ غير متوقع. يرجى إعادة تحميل الصفحة.</span>
+        <a href="." class="reload"><span data-lang="en">Reload</span><span data-lang="ar">إعادة التحميل</span></a>
+        <span class="dismiss" role="button" aria-label="Close">×</span>
+    </div>
     <script>
         window.scouts = {
             get: key => localStorage.getItem(key),
             set: (key, value) => localStorage.setItem(key, value),
             remove: key => localStorage.removeItem(key),
+            isOnline: () => navigator.onLine, // ServerStatus: "no internet" vs "server down"
             applyDocument: (language, dark) => {
                 document.documentElement.lang = language;
                 document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';

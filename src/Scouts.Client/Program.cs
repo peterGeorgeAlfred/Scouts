@@ -14,8 +14,14 @@ var apiBaseUrl = builder.Configuration["ApiBaseUrl"] ?? builder.HostEnvironment.
 builder.Services.AddScoped<BrowserStorage>();
 builder.Services.AddScoped<UiStateService>();
 builder.Services.AddScoped<IStringLocalizer, JsonStringLocalizer>();
-builder.Services.AddScoped<AuthHeaderHandler>();
-builder.Services.AddScoped(sp => new HttpClient(sp.GetRequiredService<AuthHeaderHandler>()) { BaseAddress = new Uri(apiBaseUrl) });
+// Error handling (docs/ARCHITECTURE.md "Error handling"): every API call goes through ApiHttpHandler, which detects
+// "server unreachable" (ServerStatus -> banner), timeouts and expired tokens (TokenRefresher).
+// Timeout is infinite here on purpose: ApiHttpHandler applies its own, so a timeout is not confused with a cancel.
+var apiBase = new Uri(apiBaseUrl);
+builder.Services.AddScoped(sp => new ServerStatus(sp.GetRequiredService<Microsoft.JSInterop.IJSRuntime>(), apiBase));
+builder.Services.AddScoped(sp => new TokenRefresher(sp.GetRequiredService<BrowserStorage>(), apiBase));
+builder.Services.AddScoped<ApiHttpHandler>();
+builder.Services.AddScoped(sp => new HttpClient(sp.GetRequiredService<ApiHttpHandler>()) { BaseAddress = apiBase, Timeout = Timeout.InfiniteTimeSpan });
 builder.Services.AddScoped<ApiClient>();
 builder.Services.AddScoped<PermissionService>();
 builder.Services.AddScoped<ProfileService>();
@@ -26,5 +32,7 @@ builder.Services.AddMudServices();
 
 var host = builder.Build();
 // Load saved language/theme + culture BEFORE first render (no English flash, correct RTL from the start).
-await host.Services.GetRequiredService<UiStateService>().InitializeAsync();
+var ui = host.Services.GetRequiredService<UiStateService>();
+await ui.InitializeAsync();
+ApiErrors.Translate = ui.T; // friendly API error texts in the current language
 await host.RunAsync();

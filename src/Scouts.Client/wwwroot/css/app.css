@@ -253,3 +253,21 @@ html[lang="ar"] .mud-input-control > .mud-input-control-input-container > .mud-i
 /* LeaderEdit "Assign" button: full width on phones (thumb), natural width from 600px. */
 .assign-button { width:100%; min-height:var(--touch); }
 @media (min-width:600px) { .assign-button { width:auto; } }
+
+/* ---- Error handling ------------------------------------------------------------------------------ */
+/* Connection banner (ServerStatusBanner.razor). Sticky so it stays visible while scrolling: under the dense app bar
+   (48px) in MainLayout, at the very top on the login page (EmptyLayout). Wraps on phones; Retry keeps a 44px target. */
+.server-banner { position:sticky; top:0; z-index:1100; display:flex; flex-wrap:wrap; align-items:center; gap:.5rem;
+                 padding:8px 12px; background:#fff4e5; color:#663c00; border-bottom:1px solid #ffd8a8; font-size:.9rem; }
+.mud-main-content > .server-banner { top:48px; }
+.server-banner-text { flex:1 1 200px; min-width:0; }
+.server-banner .server-banner-retry { min-height:var(--touch); font-weight:600; }
+html[data-theme="dark"] .server-banner { background:#3a2a10; color:#ffd8a8; border-color:#5c4314; }
+
+/* ErrorView.razor: exception details, debug builds only. */
+.error-details { max-width:100%; text-align:start; font-size:.8rem; opacity:.8; }
+.error-details pre { white-space:pre-wrap; overflow-wrap:anywhere; margin:.5rem 0 0; }
+
+/* Last-resort #blazor-error-ui (index.html) holds both languages: show only the one matching <html lang>. */
+html[lang="ar"] #blazor-error-ui [data-lang="en"], html:not([lang="ar"]) #blazor-error-ui [data-lang="ar"] { display:none; }
+#blazor-error-ui .reload { display:inline-flex; align-items:center; min-height:var(--touch); }

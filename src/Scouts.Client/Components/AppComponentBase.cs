@@ -43,7 +43,8 @@ public abstract class AppComponentBase : ComponentBase, IDisposable
     protected static Func<int, string> Text<TItem>(IEnumerable<TItem>? items, Func<TItem, int> id, Func<TItem, string> text) =>
         v => items?.Where(i => id(i) == v).Select(text).FirstOrDefault() ?? "";
 
-    /// <summary>Runs an API call. Shows "Saved" (or <paramref name="successKey"/>) or the API error. Returns true on success.</summary>
+    /// <summary>Runs an API call. Shows "Saved" (or <paramref name="successKey"/>) or a friendly, translated error
+    /// (ApiErrors: server down, timeout, forbidden, validation text...). Never throws. Returns true on success.</summary>
     protected async Task<bool> SendAsync(Func<Task<HttpResponseMessage>> call, string? successKey = "Saved")
     {
         try
@@ -54,11 +55,14 @@ public abstract class AppComponentBase : ComponentBase, IDisposable
                 if (successKey is not null) Snackbar.Add(T(successKey), Severity.Success);
                 return true;
             }
-            Snackbar.Add(response.StatusCode == System.Net.HttpStatusCode.Forbidden ? T("Forbidden") : await ApiErrors.ReadAsync(response), Severity.Error);
+            Snackbar.Add(await ApiErrors.ReadAsync(response), Severity.Error);
         }
-        catch (Exception) { Snackbar.Add(T("LoadFailed"), Severity.Error); }
+        catch (Exception ex) { Snackbar.Add(ApiErrors.Describe(ex), Severity.Error); }
         return false;
     }
+
+    /// <summary>Friendly, translated text for an exception (use in a page's own catch blocks).</summary>
+    protected static string ErrorText(Exception exception) => ApiErrors.Describe(exception);
 
     protected async Task<bool> ConfirmDeleteAsync(string itemName) =>
         await Dialogs.ShowMessageBoxAsync(T("ConfirmDeleteTitle"), T("ConfirmDelete", itemName), yesText: T("Delete"), cancelText: T("Cancel")) == true;

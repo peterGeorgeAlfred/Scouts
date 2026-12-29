@@ -60,7 +60,7 @@
             Snackbar.Add(T(archived ? "Archived" : "Deleted"), archived ? Severity.Info : Severity.Success);
             await _table!.ReloadAsync();
         }
-        catch (Exception) { Snackbar.Add(T("LoadFailed"), Severity.Error); }
+        catch (Exception ex) { Snackbar.Add(ErrorText(ex), Severity.Error); }
     }
 
     private async Task Upload(int id, InputFileChangeEventArgs e)

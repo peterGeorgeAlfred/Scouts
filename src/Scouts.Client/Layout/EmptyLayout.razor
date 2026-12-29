@@ -8,13 +8,20 @@
     <MudPopoverProvider />
     <MudDialogProvider />
     <MudSnackbarProvider />
+    @* Same global error handling as MainLayout: connection banner + friendly error card instead of the yellow bar. *@
+    <ServerStatusBanner />
     <div class="auth-shell">
         <div class="auth-lang"><LanguageSwitch /></div>
-        @Body
+        <ErrorBoundary @ref="_errorBoundary">
+            <ChildContent>@Body</ChildContent>
+            <ErrorContent Context="exception"><ErrorView Exception="exception" OnRetry="() => _errorBoundary?.Recover()" /></ErrorContent>
+        </ErrorBoundary>
     </div>
 </MudRTLProvider>
 @code {
+    private ErrorBoundary? _errorBoundary;
     protected override void OnInitialized() => Ui.Changed += OnUiChanged;
+    protected override void OnParametersSet() => _errorBoundary?.Recover();
     private void OnUiChanged() => InvokeAsync(StateHasChanged);
     public void Dispose() => Ui.Changed -= OnUiChanged;
 }

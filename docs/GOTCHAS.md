@@ -11,6 +11,7 @@
 | Removed/renamed parameters (`MudAvatar Image/Alt`, `MudChart InputData/InputLabels`, `MudGrid AlignItems`, `MudTextField AutoComplete`) | Build only WARNS `MUD0002`, the feature silently doesn't work (no photo, empty chart) | Treat MUD0002 as an error. Avatar: `<MudAvatar><MudImage Src=.. /></MudAvatar>`. Chart: `ChartSeries` + `ChartLabels`. Attributes for the inner input: `UserAttributes` |
 | `MudSelect MultiSelection` | `SelectedValues` is `IReadOnlyCollection<T>` | declare the field with that type |
 | `MudTable ServerData` | signature `Func<TableState, CancellationToken, Task<TableData<T>>>` | use `PagedTable<T>` – already done |
+| State changed inside `ServerData` | MudTable re-renders only itself: the parent's error box never appeared ("No data yet" shown when the server was down) | call `StateHasChanged()` in the parent when its own state changes (done in PagedTable) |
 | Conditional `EventCallback` in markup (`cond ? () => X() : default`) | CS1503 compile error | pass the callback always + a bool (`RowActions CanDelete=`) |
 | `MudSelect T="int"` with value 0 | shows "0" | `ToStringFunc="@Text(...)"` (AppComponentBase) |
 
@@ -29,6 +30,8 @@
 
 ## Identity / auth
 - Bearer tokens carry roles from login time → don't use role attributes for leader features (PERMISSIONS.md).
+- Bearer tokens expire after ~1 hour. `ApiHttpHandler` refreshes on 401 and resends; don't add your own refresh logic.
+- Never clear the tokens on a network error: that signed everyone out whenever the server was down. Only a 401 after a failed refresh means "signed out".
 - The protected SuperAdmin account is restored on every startup and can't be deleted / demoted / have its email changed.
 
 ## Local dev

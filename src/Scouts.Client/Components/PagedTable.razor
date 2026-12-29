@@ -62,16 +62,23 @@
 
     private async Task OnSearch(string? value) { _search = value; await ReloadAsync(); }
 
+    // MudTable calls this and re-renders only ITSELF. The failed / not-failed state lives in this component's markup
+    // (error box + hiding the table), so this component must re-render when it changes - otherwise a failure
+    // (e.g. server down) showed "No data yet" instead of "Could not load data" + Retry.
     private async Task<TableData<TItem>> ServerData(TableState state, CancellationToken ct)
     {
+        var wasFailed = _failed;
         _loading = true; _failed = false;
+        TableData<TItem> data;
         try
         {
             var result = await Load(new PagedQuery { Page = state.Page + 1, PageSize = state.PageSize, Search = _search });
-            if (result is null) { _failed = true; return new TableData<TItem> { Items = [], TotalItems = 0 }; }
-            return new TableData<TItem> { Items = result.Items, TotalItems = result.TotalCount };
+            if (result is null) _failed = true;
+            data = new TableData<TItem> { Items = result?.Items ?? [], TotalItems = result?.TotalCount ?? 0 };
         }
-        catch (Exception) { _failed = true; return new TableData<TItem> { Items = [], TotalItems = 0 }; }
+        catch (Exception) { _failed = true; data = new TableData<TItem> { Items = [], TotalItems = 0 }; }
         finally { _loading = false; }
+        if (_failed != wasFailed) StateHasChanged();
+        return data;
     }
 }

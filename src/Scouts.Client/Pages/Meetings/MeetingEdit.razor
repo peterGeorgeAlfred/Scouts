@@ -88,7 +88,7 @@ else
             Snackbar.Add(T("Saved"), Severity.Success);
             Nav.NavigateTo($"meetings/{await response.Content.ReadFromJsonAsync<int>()}/attendance"); // next step: attendance
         }
-        catch (Exception) { Snackbar.Add(T("LoadFailed"), Severity.Error); }
+        catch (Exception ex) { Snackbar.Add(ErrorText(ex), Severity.Error); }
         finally { _saving = false; }
     }
 }
