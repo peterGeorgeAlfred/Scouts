@@ -26,10 +26,11 @@ public static class NavItems
             items.Add(new("meetings", Icons.Material.Filled.EventAvailable, "Meetings", InBottomBar: true));
             items.Add(new("teams", Icons.Material.Filled.Diversity3, "Teams", InBottomBar: true));
             items.Add(new("structure", Icons.Material.Filled.AccountTree, "Structure"));
-            if (p.IsSuperAdmin || p.GroupIds.Count > 0) items.Add(new("groups", Icons.Material.Filled.Flag, "Groups"));
-            if (p.IsSuperAdmin || p.SectorIds.Count > 0) items.Add(new("sectors", Icons.Material.Filled.Workspaces, "Sectors"));
+            if (p.HasFullAccess || p.GroupIds.Count > 0) items.Add(new("groups", Icons.Material.Filled.Flag, "Groups"));
+            if (p.HasFullAccess || p.SectorIds.Count > 0) items.Add(new("sectors", Icons.Material.Filled.Workspaces, "Sectors"));
             items.Add(new("leaders", Icons.Material.Filled.SupervisorAccount, "Leaders"));
             if (p.CanCreateTeams) items.Add(new("promotions", Icons.Material.Filled.TrendingUp, "Promotions"));
+            if (p.CanManageUsers) items.Add(new("users", Icons.Material.Filled.ManageAccounts, "Users")); // SuperAdmin only
         }
         // Members (non-leaders) only have their profile: give it a bottom-bar slot.
         items.Add(new("profile", Icons.Material.Filled.AccountCircle, "Profile", InBottomBar: !perms.IsAnyLeader));

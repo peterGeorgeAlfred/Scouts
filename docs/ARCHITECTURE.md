@@ -38,7 +38,7 @@ Lists accept `page` (1-based), `pageSize` (max 200), `search` and return `PagedR
 | Entity | Endpoints | Notes |
 |---|---|---|
 | auth | `GET auth/me`, `GET auth/permissions`, `GET auth/profile`, `POST auth/profile/image`, `POST auth/profile/birth-certificate` | permissions drives the client menu/buttons |
-| groups | `GET groups`, `GET groups/{id}`, `POST`, `PUT {id}`, `DELETE {id}` | create/delete SuperAdmin only |
+| groups | `GET groups`, `GET groups/{id}`, `POST`, `PUT {id}`, `DELETE {id}` | create/delete: full access only (SuperAdmin or Admin) |
 | sectors | `GET sectors?groupId=`, `GET {id}`, `POST`, `PUT {id}`, `DELETE {id}` | |
 | teams | `GET teams?sectorId=`, `GET {id}`, `POST`, `PUT {id}`, `DELETE {id}` | body includes `GradeIds` |
 | members | `GET members?teamId=&status=`, `GET {id}`, `POST`, `PUT {id}`, `DELETE {id}`, `POST {id}/profile-image` | create with Email+TemporaryPassword also creates an account |
@@ -48,13 +48,14 @@ Lists accept `page` (1-based), `pageSize` (max 200), `search` and return `PagedR
 | lookups | `GET lookups` | genders, grades, positions (client caches) |
 | dashboard | `GET dashboard` | stats for teams in scope |
 | promotions | `GET promotions/preview`, `POST promotions/execute` | needs a sector in scope |
-| users | `GET users`, `DELETE users/{id}`, `DELETE users/{id}/roles/{role}` | SuperAdmin; protected account can't be deleted |
+| users | `GET users?role=`, `GET users/roles`, `POST users`, `PUT users/{id}/roles`, `POST users/{id}/lock`, `POST users/{id}/unlock`, `POST users/{id}/reset-password`, `DELETE users/{id}` | SuperAdmin only (policy `ManageUsers`); see PERMISSIONS.md for the safety rules |
 
 ## Client pages
 | Route | File | Kind |
 |---|---|---|
 | `/login` | Pages/Login.razor | EmptyLayout |
 | `/dashboard`, `/structure`, `/profile`, `/promotions` | Pages/*.razor | read-mostly |
+| `/users` | Pages/Users/Users.razor + UserDialog, UserRolesDialog, ResetPasswordDialog | SuperAdmin only: accounts, roles, lock, reset password |
 | `/groups` | Pages/Groups/Groups.razor + GroupDialog | list + dialog |
 | `/sectors?groupId=` | Pages/Sectors/Sectors.razor + SectorDialog | list + dialog |
 | `/teams?sectorId=` | Pages/Teams/Teams.razor + TeamDialog | list + dialog |

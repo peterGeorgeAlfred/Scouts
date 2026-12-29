@@ -166,9 +166,9 @@ else
         var groups = _structure?.Groups ?? [];
         return _assign.ScopeType switch
         {
-            ScopeType.Group => groups.Where(g => P.IsSuperAdmin || P.LeadGroupIds.Contains(g.Id)).Select(g => (g.Id, N(g.NameAr, g.NameEn))),
-            ScopeType.Sector => groups.SelectMany(g => g.Sectors).Where(s => P.IsSuperAdmin || P.LeadSectorIds.Contains(s.Id)).Select(s => (s.Id, N(s.NameAr, s.NameEn))),
-            _ => groups.SelectMany(g => g.Sectors).SelectMany(s => s.Teams.Select(t => (s, t))).Where(x => P.IsSuperAdmin || P.LeadTeamIds.Contains(x.t.Id))
+            ScopeType.Group => groups.Where(g => P.HasFullAccess || P.LeadGroupIds.Contains(g.Id)).Select(g => (g.Id, N(g.NameAr, g.NameEn))),
+            ScopeType.Sector => groups.SelectMany(g => g.Sectors).Where(s => P.HasFullAccess || P.LeadSectorIds.Contains(s.Id)).Select(s => (s.Id, N(s.NameAr, s.NameEn))),
+            _ => groups.SelectMany(g => g.Sectors).SelectMany(s => s.Teams.Select(t => (s, t))).Where(x => P.HasFullAccess || P.LeadTeamIds.Contains(x.t.Id))
                        .Select(x => (x.t.Id, $"{N(x.s.NameAr, x.s.NameEn)} / {N(x.t.NameAr, x.t.NameEn)}"))
         };
     }

@@ -17,7 +17,7 @@ public sealed class StructureController(AppDbContext db, ScopeAccessService acce
     public async Task<ActionResult<StructureDto>> Get(CancellationToken ct)
     {
         var p = await access.GetAsync(ct);
-        var all = p.IsSuperAdmin;
+        var all = p.HasFullAccess;
         // Sector/team leaders also see the parent group/sector names (read-only) so the tree makes sense.
         var groups = await db.ScoutGroups.AsNoTracking().Where(g => g.IsActive && (all || p.GroupIds.Contains(g.Id) || g.Sectors.Any(s => p.SectorIds.Contains(s.Id) || s.Teams.Any(t => p.TeamIds.Contains(t.Id)))))
             .OrderBy(g => g.NameEn)

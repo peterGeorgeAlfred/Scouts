@@ -16,7 +16,7 @@ public sealed class SectorsController(AppDbContext db, ScopeAccessService access
     public async Task<ActionResult<PagedResult<SectorListDto>>> Get([FromQuery] PagedQuery q, [FromQuery] int? groupId, CancellationToken ct)
     {
         var p = await access.GetAsync(ct);
-        var query = db.Sectors.AsNoTracking().Where(x => x.IsActive && x.Group.IsActive && (p.IsSuperAdmin || p.SectorIds.Contains(x.Id)));
+        var query = db.Sectors.AsNoTracking().Where(x => x.IsActive && x.Group.IsActive && (p.HasFullAccess || p.SectorIds.Contains(x.Id)));
         if (groupId.HasValue) query = query.Where(x => x.GroupId == groupId);
         if (q.Term is { } t) query = query.Where(x => x.NameAr.Contains(t) || x.NameEn.Contains(t) || x.Group.NameAr.Contains(t) || x.Group.NameEn.Contains(t));
         return await query.OrderBy(x => x.Group.NameEn).ThenBy(x => x.NameEn)

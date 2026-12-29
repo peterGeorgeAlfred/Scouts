@@ -7,7 +7,8 @@ using Scouts.Shared;
 
 namespace Scouts.Api.Controllers;
 
-/// <summary>Groups CRUD. Create/delete = SuperAdmin only. Edit = SuperAdmin or a leader assigned to the group.
+/// <summary>Groups CRUD. Create/delete = full access only (SuperAdmin or Admin role, read from the DB by ScopeAccessService).
+/// Edit = full access or a leader assigned to the group.
 /// Delete is a soft delete (IsActive=false) and is refused while the group still has active sectors.</summary>
 [ApiController, Route("api/groups"), Authorize]
 public sealed class GroupsController(AppDbContext db, ScopeAccessService access) : ControllerBase
@@ -16,7 +17,7 @@ public sealed class GroupsController(AppDbContext db, ScopeAccessService access)
     public async Task<ActionResult<PagedResult<GroupListDto>>> Get([FromQuery] PagedQuery q, CancellationToken ct)
     {
         var p = await access.GetAsync(ct);
-        var query = db.ScoutGroups.AsNoTracking().Where(x => x.IsActive && (p.IsSuperAdmin || p.GroupIds.Contains(x.Id)));
+        var query = db.ScoutGroups.AsNoTracking().Where(x => x.IsActive && (p.HasFullAccess || p.GroupIds.Contains(x.Id)));
         if (q.Term is { } t) query = query.Where(x => x.NameAr.Contains(t) || x.NameEn.Contains(t) || (x.Phone != null && x.Phone.Contains(t)));
         return await query.OrderBy(x => x.NameEn)
             .Select(x => new GroupListDto(x.Id, x.NameAr, x.NameEn, x.Address, x.Phone, x.Sectors.Count(s => s.IsActive)))
@@ -32,9 +33,10 @@ public sealed class GroupsController(AppDbContext db, ScopeAccessService access)
         return dto is null ? NotFound() : dto;
     }
 
-    [HttpPost, Authorize(Roles = AppRoles.SuperAdmin)]
+    [HttpPost]
     public async Task<ActionResult<int>> Create(GroupRequest r, CancellationToken ct)
     {
+        if (!(await access.GetAsync(ct)).HasFullAccess) return Forbid();
         var entity = new ScoutGroup();
         Apply(entity, r);
         db.ScoutGroups.Add(entity); await db.SaveChangesAsync(ct);
@@ -51,9 +53,10 @@ public sealed class GroupsController(AppDbContext db, ScopeAccessService access)
         return NoContent();
     }
 
-    [HttpDelete("{id:int}"), Authorize(Roles = AppRoles.SuperAdmin)]
+    [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
+        if (!(await access.GetAsync(ct)).HasFullAccess) return Forbid();
         var entity = await db.ScoutGroups.SingleOrDefaultAsync(x => x.Id == id && x.IsActive, ct);
         if (entity is null) return NotFound();
         if (await db.Sectors.AnyAsync(x => x.GroupId == id && x.IsActive, ct)) return Conflict("Delete or move the group's sectors first.");

@@ -10,7 +10,8 @@ A leader (or assistant) **assigned** to a scope can do *everything* inside that 
 | Group (مجموعة) | the group, all its sectors, all their teams, members, meetings, attendance |
 | Sector (قطاع) | the sector, all its teams, their members, meetings, attendance; create/delete teams in it |
 | Team (فرقة) | the team (edit), its members (add/edit/delete), meetings, attendance |
-| SuperAdmin | everything, plus create/delete groups and user admin |
+| Admin (role) | everything above for ALL groups (create/delete groups too) – but no user/role management |
+| SuperAdmin (role) | everything, plus the Users & Roles page (`/users`, `api/users`) |
 
 Assigning other leaders needs a **Leader** position (not *Assistant*) that covers the target scope:
 - Group leader → can assign group/sector/team leaders inside the group.
@@ -38,7 +39,7 @@ public sealed class ThingsController(AppDbContext db, ScopeAccessService access)
     public async Task<ActionResult<PagedResult<ThingDto>>> Get([FromQuery] PagedQuery q, CancellationToken ct)
     {
         var p = await access.GetAsync(ct);
-        var query = db.Things.Where(x => p.IsSuperAdmin || p.TeamIds.Contains(x.TeamId));   // ALWAYS filter by scope
+        var query = db.Things.Where(x => p.HasFullAccess || p.TeamIds.Contains(x.TeamId));   // ALWAYS filter by scope
         ...
     }
     [HttpPut("{id:int}")]
@@ -60,3 +61,14 @@ Identity roles are still synced on assign/unassign (`LeadersController`) for inf
 - `PermissionService` caches the DTO; `MainLayout` loads it before rendering pages; it is reset on login/logout and after changing assignments.
 - In pages use `P` (from `AppComponentBase`): `P.CanManageTeam(id)`, `P.CanCreateTeams`, `P.CanAssignLeaders`, …
 - `NavMenu` shows items from permissions, not roles.
+
+## SuperAdmin, Admin and the Users & Roles page
+- `ScopeAccessService.GetAsync` reads the user's **roles and lockout from the database** on every request (not from the token):
+  SuperAdmin or Admin → `HasFullAccess` (all teams); SuperAdmin only → `CanManageUsers`; locked/deleted account → nothing.
+  So granting/removing a role or locking an account works on the user's very next request.
+- `UsersController` uses `[Authorize(Policy = AppPolicies.ManageUsers)]` (`Services/ManageUsersPolicy.cs`), which asks ScopeAccessService.
+  Don't use `[Authorize(Roles = "SuperAdmin")]` anymore – token roles are stale until the token expires.
+- Roles editable on the page: `AppRoles.Manual` = SuperAdmin, Admin, Member. Leader roles (GroupLeader…) follow assignments – never edit them by hand.
+- Safety rules (API + UI): the protected account (`Seed:SuperAdminEmail`) can't be deleted, locked, password-reset there or lose SuperAdmin;
+  nobody can delete/lock themselves or remove their own SuperAdmin. Users with history (recorded attendance, ran promotions) can't be deleted → lock them.
+- Lock = lockout until 9999 + new security stamp (refresh token dies). Reset password = SuperAdmin types a new one (12+ chars, upper, lower, digit, symbol).

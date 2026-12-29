@@ -1,0 +1,157 @@
+@page "/users"
+@attribute [Authorize]
+@* Users & Roles - SUPERADMIN ONLY (P.CanManageUsers; the API enforces it with policy ManageUsers).
+   - Role chips on top = role filter with user counts (api/users/roles).
+   - List (PagedTable, cards on phones): name + email, kind (leader / member / account only), roles, status.
+   - Actions per user: edit roles (UserRolesDialog), reset password (ResetPasswordDialog), lock/unlock, delete.
+     Hidden for the protected account and for yourself where the API would refuse (no self lock-out).
+   - Create: a sign-in account that is not a leader or member (e.g. an Admin) - UserDialog.
+   Only SuperAdmin / Admin / Member are edited here; leader roles follow assignments and are shown outlined (read-only). *@
+
+@if (!P.CanManageUsers)
+{
+    <PageHeader Title="@T("Users")" />
+    <MudAlert Severity="Severity.Warning">@T("Forbidden")</MudAlert>
+}
+else
+{
+    <PageHeader Title="@T("Users")" Subtitle="@T("UsersSubtitle")" AddText="@T("AddUser")" AddIcon="@Icons.Material.Filled.PersonAdd" OnAdd="Create" />
+
+    <div class="chip-list role-filter mb-3" role="group" aria-label="@T("Roles")">
+        <MudChip T="string" Color="@(_role is null ? Color.Primary : Color.Default)" Variant="@(_role is null ? Variant.Filled : Variant.Outlined)"
+                 OnClick="() => RoleChanged(null)">@T("AllRoles")</MudChip>
+        @foreach (var r in _roles.Where(r => r.UserCount > 0 || r.IsManual))
+        {
+            <MudChip T="string" Color="@(_role == r.Name ? Color.Primary : Color.Default)" Variant="@(_role == r.Name ? Variant.Filled : Variant.Outlined)"
+                     OnClick="() => RoleChanged(r.Name)">@RoleName(r.Name) (@r.UserCount)</MudChip>
+        }
+    </div>
+
+    <PagedTable @ref="_table" TItem="UserDto" Load="@(q => Api.PagedAsync<UserDto>("api/users", q, ("role", _role)))">
+        <Header>
+            <MudTh>@T("User")</MudTh>
+            <MudTh>@T("UserType")</MudTh>
+            <MudTh>@T("Roles")</MudTh>
+            <MudTh>@T("Status")</MudTh>
+            <MudTh></MudTh>
+        </Header>
+        <Row>
+            <MudTd DataLabel="@T("User")" Class="cell-title">
+                <PersonCell Name="@($"{N(context.NameAr, context.NameEn)}{(context.IsSelf ? " " + T("YouLabel") : "")}")" Caption="@context.Email" />
+            </MudTd>
+            <MudTd DataLabel="@T("UserType")">
+                <span class="d-inline-flex flex-wrap align-center gap-1">
+                    @T($"UserKind_{context.Kind}")
+                    @if (context.IsProtected) { <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.Shield" Color="Color.Secondary">@T("ProtectedAccount")</MudChip> }
+                </span>
+            </MudTd>
+            <MudTd DataLabel="@T("Roles")" Class="cell-block">
+                <div class="chip-list">
+                    @foreach (var role in context.Roles.OrderBy(r => Array.IndexOf(AppRoles.All, r)))
+                    {
+                        var manual = AppRoles.Manual.Contains(role);
+                        <MudChip T="string" Size="Size.Small" Color="@RoleColor(role)" Variant="@(manual ? Variant.Filled : Variant.Outlined)">@RoleName(role)</MudChip>
+                    }
+                    @if (context.Roles.Count == 0) { <span class="muted">—</span> }
+                </div>
+            </MudTd>
+            <MudTd DataLabel="@T("Status")">
+                @if (context.LockedUntil is { } until)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Error" Icon="@Icons.Material.Filled.Lock">@(until.Year > 3000 ? T("UserLocked") : T("LockedUntil", until.ToLocalTime().ToString("g")))</MudChip>
+                }
+                else { <MudChip T="string" Size="Size.Small" Color="Color.Success">@T("UserActive")</MudChip> }
+            </MudTd>
+            <MudTd Class="cell-actions">
+                <RowActions OnEdit="() => EditRoles(context)" OnDelete="() => Delete(context)" CanDelete="@(!context.IsProtected && !context.IsSelf)">
+                    @if (!context.IsProtected)
+                    {
+                        <MudTooltip Text="@T("ResetPassword")">
+                            <MudIconButton Icon="@Icons.Material.Filled.Password" Size="Size.Small" OnClick="() => ResetPassword(context)" aria-label="@T("ResetPassword")" />
+                        </MudTooltip>
+                    }
+                    @if (!context.IsProtected && !context.IsSelf)
+                    {
+                        var locked = context.LockedUntil is not null;
+                        <MudTooltip Text="@T(locked ? "Unlock" : "Lock")">
+                            <MudIconButton Icon="@(locked ? Icons.Material.Filled.LockOpen : Icons.Material.Filled.Lock)" Size="Size.Small" Color="@(locked ? Color.Success : Color.Warning)"
+                                           OnClick="() => ToggleLock(context)" aria-label="@T(locked ? "Unlock" : "Lock")" />
+                        </MudTooltip>
+                    }
+                </RowActions>
+            </MudTd>
+        </Row>
+    </PagedTable>
+}
+
+@code {
+    private PagedTable<UserDto>? _table;
+    private IReadOnlyList<RoleDto> _roles = [];
+    private string? _role;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (P.CanManageUsers) await LoadRoles();
+    }
+
+    private async Task LoadRoles() => _roles = await ApiErrors.TryLoadAsync(() => Api.GetAsync<List<RoleDto>>("api/users/roles")) ?? [];
+
+    private async Task Reload() { await LoadRoles(); await _table!.ReloadAsync(); }
+
+    private async Task RoleChanged(string? role) { _role = role; await _table!.ReloadAsync(); }
+
+    private string RoleName(string role) => T($"Role_{role}");
+
+    private static Color RoleColor(string role) => role switch
+    {
+        AppRoles.SuperAdmin => Color.Error,
+        AppRoles.Admin => Color.Warning,
+        AppRoles.Member => Color.Info,
+        _ => Color.Primary
+    };
+
+    private async Task Create()
+    {
+        var dialog = await Dialogs.ShowAsync<UserDialog>(T("AddUser"));
+        if (await dialog.Result is { Canceled: false }) await Reload();
+    }
+
+    private async Task EditRoles(UserDto user)
+    {
+        var parameters = new DialogParameters<UserRolesDialog> { { x => x.User, user } };
+        var dialog = await Dialogs.ShowAsync<UserRolesDialog>($"{T("EditRoles")} – {N(user.NameAr, user.NameEn)}", parameters);
+        if (await dialog.Result is not { Canceled: false }) return;
+        await Reload();
+        if (user.IsSelf) { Perms.Reset(); await Perms.EnsureLoadedAsync(); } // my own access may have changed
+    }
+
+    private async Task ResetPassword(UserDto user)
+    {
+        var parameters = new DialogParameters<ResetPasswordDialog> { { x => x.User, user } };
+        await Dialogs.ShowAsync<ResetPasswordDialog>($"{T("ResetPassword")} – {N(user.NameAr, user.NameEn)}", parameters);
+    }
+
+    private async Task ToggleLock(UserDto user)
+    {
+        if (user.LockedUntil is not null)
+        {
+            if (await SendAsync(() => Api.PostAsync<object?>($"api/users/{user.Id}/unlock", null))) await Reload();
+            return;
+        }
+        var confirmed = await Dialogs.ShowMessageBoxAsync(T("Lock"), T("ConfirmLock", N(user.NameAr, user.NameEn)), yesText: T("Lock"), cancelText: T("Cancel"));
+        if (confirmed == true && await SendAsync(() => Api.PostAsync<object?>($"api/users/{user.Id}/lock", null))) await Reload();
+    }
+
+    private async Task Delete(UserDto user)
+    {
+        if (!await ConfirmDeleteAsync(N(user.NameAr, user.NameEn))) return;
+        try
+        {
+            using var response = await Api.DeleteAsync($"api/users/{user.Id}");
+            if (response.IsSuccessStatusCode) { Snackbar.Add(T("Deleted"), Severity.Success); await Reload(); return; }
+            // 409 = the user has history (attendance / promotions): tell them to lock instead, in their language.
+            Snackbar.Add(response.StatusCode == System.Net.HttpStatusCode.Conflict ? T("UserHasHistory") : await ApiErrors.ReadAsync(response), Severity.Error);
+        }
+        catch (Exception ex) { Snackbar.Add(ErrorText(ex), Severity.Error); }
+    }
+}

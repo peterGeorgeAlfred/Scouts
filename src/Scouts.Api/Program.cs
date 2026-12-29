@@ -15,7 +15,9 @@ builder.Services.AddAuthentication(options =>
     options.DefaultScheme = IdentityConstants.BearerScheme;
 }).AddBearerToken(IdentityConstants.BearerScheme);
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options => options.AddPolicy(AppPolicies.ManageUsers,
+    policy => policy.RequireAuthenticatedUser().AddRequirements(new ManageUsersRequirement())));
+builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, ManageUsersHandler>();
 builder.Services.AddIdentityCore<ApplicationUser>(options =>
 {
     options.User.RequireUniqueEmail = true;

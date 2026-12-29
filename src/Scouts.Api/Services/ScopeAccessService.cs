@@ -10,35 +10,50 @@ namespace Scouts.Api.Services;
 /// THE single place that decides "what can the current user touch".
 ///
 /// Rules (see docs/PERMISSIONS.md):
-///  - SuperAdmin: everything.
+///  - SuperAdmin role: everything, incl. users & roles (CanManageUsers).
+///  - Admin role: all data (HasFullAccess) but no user/role management.
+///  - Locked or deleted account: nothing (its bearer token may still be valid until it expires).
 ///  - A leader/assistant assigned to a GROUP manages that group, all its sectors and all their teams.
 ///  - Assigned to a SECTOR: manages the sector and all its teams (members, meetings, attendance...).
 ///  - Assigned to a TEAM: manages that team (members, meetings, attendance...).
 ///  - Assigning other leaders needs a *Leader* position (not Assistant) covering the target scope.
 ///
 /// IMPORTANT: controllers use [Authorize] (any signed-in user) + these checks, NOT [Authorize(Roles=...)].
-/// Role claims inside bearer tokens are stale until the user signs in again, while assignments are read
-/// from the database on every request, so a newly assigned leader gets access immediately.
-/// The result is cached for the lifetime of the request (service is Scoped).
+/// Role claims inside bearer tokens are stale until the user signs in again, so EVERYTHING here is read from the
+/// database on every request - assignments AND the SuperAdmin/Admin roles. Granting or removing a role, or locking
+/// an account, takes effect on the next request. The result is cached for the lifetime of the request (service is Scoped).
 /// </summary>
 public sealed class ScopeAccessService(AppDbContext db, IHttpContextAccessor accessor, UserManager<ApplicationUser> users)
 {
     private PermissionsDto? _cached;
     private ClaimsPrincipal Principal => accessor.HttpContext?.User ?? new ClaimsPrincipal();
     public string? UserId => users.GetUserId(Principal);
-    public bool IsSuperAdmin => Principal.IsInRole(AppRoles.SuperAdmin);
 
     public async Task<PermissionsDto> GetAsync(CancellationToken ct = default)
     {
         if (_cached is not null) return _cached;
-        if (IsSuperAdmin)
+        var userId = UserId;
+        if (userId is null) return _cached = PermissionsDto.None;
+
+        var now = DateTimeOffset.UtcNow;
+        var account = await db.Users.AsNoTracking().Where(x => x.Id == userId)
+            .Select(x => new
+            {
+                x.LeaderId,
+                Locked = x.LockoutEnd != null && x.LockoutEnd > now,
+                Roles = db.UserRoles.Where(ur => ur.UserId == x.Id).Join(db.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => r.Name).ToList()
+            })
+            .SingleOrDefaultAsync(ct);
+        if (account is null || account.Locked) return _cached = PermissionsDto.None;
+
+        var isSuperAdmin = account.Roles.Contains(AppRoles.SuperAdmin);
+        if (isSuperAdmin || account.Roles.Contains(AppRoles.Admin))
         {
-            // Lists are not needed for SuperAdmin: every CanManage* returns true.
-            return _cached = new PermissionsDto(true, [], [], await db.Teams.Select(x => x.Id).ToListAsync(ct), [], [], []);
+            // Lists are not needed with full access: every CanManage* returns true. TeamIds feeds GetAllowedTeamIdsAsync.
+            return _cached = new PermissionsDto(true, [], [], await db.Teams.Select(x => x.Id).ToListAsync(ct), [], [], [], CanManageUsers: isSuperAdmin);
         }
 
-        var userId = UserId;
-        var leaderId = userId is null ? null : await db.Users.Where(x => x.Id == userId).Select(x => x.LeaderId).SingleOrDefaultAsync(ct);
+        var leaderId = account.LeaderId;
         if (leaderId is null) return _cached = PermissionsDto.None;
 
         var assignments = await db.LeaderAssignments.AsNoTracking()
@@ -74,7 +89,7 @@ public sealed class ScopeAccessService(AppDbContext db, IHttpContextAccessor acc
     public async Task<bool> CanAssignOnScopeAsync(ScopeType type, int scopeId, CancellationToken ct = default)
     {
         var p = await GetAsync(ct);
-        if (p.IsSuperAdmin) return true;
+        if (p.HasFullAccess) return true;
         return type switch
         {
             ScopeType.Group => p.LeadGroupIds.Contains(scopeId),
@@ -88,6 +103,6 @@ public sealed class ScopeAccessService(AppDbContext db, IHttpContextAccessor acc
     public async Task<bool> IsAnyLeaderAsync(CancellationToken ct = default)
     {
         var p = await GetAsync(ct);
-        return p.IsSuperAdmin || p.GroupIds.Count > 0 || p.SectorIds.Count > 0 || p.TeamIds.Count > 0;
+        return p.HasFullAccess || p.GroupIds.Count > 0 || p.SectorIds.Count > 0 || p.TeamIds.Count > 0;
     }
 }

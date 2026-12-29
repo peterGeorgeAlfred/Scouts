@@ -271,3 +271,8 @@ html[data-theme="dark"] .server-banner { background:#3a2a10; color:#ffd8a8; bord
 /* Last-resort #blazor-error-ui (index.html) holds both languages: show only the one matching <html lang>. */
 html[lang="ar"] #blazor-error-ui [data-lang="en"], html:not([lang="ar"]) #blazor-error-ui [data-lang="ar"] { display:none; }
 #blazor-error-ui .reload { display:inline-flex; align-items:center; min-height:var(--touch); }
+
+/* Users & Roles page: role checkbox + its one-line explanation (UserRolesDialog, UserDialog). */
+.role-option { margin-bottom:.5rem; }
+.role-option .role-help { display:block; margin-inline-start:44px; margin-top:-6px; }
+.role-filter .mud-chip { min-height:32px; }

@@ -2,7 +2,7 @@
 @attribute [Authorize]
 @* Groups list: search + paging + create/edit (dialog) + delete. Create/delete = SuperAdmin; edit = group leaders too. *@
 
-<PageHeader Title="@T("Groups")" Subtitle="@T("GroupsSubtitle")" AddText="@T("AddGroup")" OnAdd="() => Edit(null)" CanAdd="P.IsSuperAdmin" />
+<PageHeader Title="@T("Groups")" Subtitle="@T("GroupsSubtitle")" AddText="@T("AddGroup")" OnAdd="() => Edit(null)" CanAdd="P.HasFullAccess" />
 
 <PagedTable @ref="_table" TItem="GroupListDto" Load="@(q => Api.PagedAsync<GroupListDto>("api/groups", q))">
     <Header>
@@ -18,7 +18,7 @@
         <MudTd DataLabel="@T("Address")">@context.Address</MudTd>
         <MudTd DataLabel="@T("SectorCount")"><MudLink Href="@($"sectors?groupId={context.Id}")">@context.SectorCount</MudLink></MudTd>
         <MudTd Class="cell-actions">
-            <RowActions OnEdit="() => Edit(context)" OnDelete="() => Delete(context)" CanDelete="P.IsSuperAdmin" />
+            <RowActions OnEdit="() => Edit(context)" OnDelete="() => Delete(context)" CanDelete="P.HasFullAccess" />
         </MudTd>
     </Row>
 </PagedTable>

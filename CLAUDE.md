@@ -25,7 +25,7 @@ Dev login: the SuperAdmin from `src/Scouts.Api/appsettings.json` (`Seed:SuperAdm
 After changing client code, restart the client and hard-reload the browser (the PWA service worker caches the old build).
 
 ## Golden rules
-1. **Permissions = scope, not roles.** API controllers use `[Authorize]` + `ScopeAccessService` checks. Never add `[Authorize(Roles = "...Leader")]` for leader features (role claims in tokens are stale). Only `SuperAdmin` may use a Roles attribute. See `docs/PERMISSIONS.md`.
+1. **Permissions = scope, not roles.** API controllers use `[Authorize]` + `ScopeAccessService` checks. Never add `[Authorize(Roles = "...")]` (role claims in tokens are stale until the token expires). Full access (SuperAdmin or Admin role) = `p.HasFullAccess`; SuperAdmin-only (Users & Roles) = `[Authorize(Policy = AppPolicies.ManageUsers)]` / `p.CanManageUsers`. Both are read from the DB per request. See `docs/PERMISSIONS.md`.
 2. **Every list endpoint is paged**: `GET api/<entity>?page=&pageSize=&search=&<filters>` → `PagedResult<T>`; use `[FromQuery] PagedQuery q` + `.ToPagedAsync(q, ct)` (`Services/Mappings.cs`).
 3. **Every page/component inherits `AppComponentBase`** (set in `_Imports.razor`). Use `T("Key")` for text and `N(ar, en)` for bilingual DB values. Do **not** `@inject UiStateService/ApiClient/ISnackbar` in pages – the base class already has `Ui, Api, Snackbar, Dialogs, Nav, Perms`.
 4. **Every new text key goes in BOTH `Resources/en.json` and `Resources/ar.json`** (same key, same order). No hard-coded UI strings.

@@ -13,7 +13,7 @@ public sealed class PermissionService(HttpClient http)
     public PermissionsDto Current { get; private set; } = PermissionsDto.None;
     public bool Loaded { get; private set; }
 
-    public bool IsAnyLeader => Current.IsSuperAdmin || Current.TeamIds.Count > 0 || Current.SectorIds.Count > 0 || Current.GroupIds.Count > 0;
+    public bool IsAnyLeader => Current.HasFullAccess || Current.TeamIds.Count > 0 || Current.SectorIds.Count > 0 || Current.GroupIds.Count > 0;
 
     /// <summary>True when the last load failed (e.g. server down at startup): MainLayout reloads when the connection is restored.</summary>
     public bool LoadFailed { get; private set; }

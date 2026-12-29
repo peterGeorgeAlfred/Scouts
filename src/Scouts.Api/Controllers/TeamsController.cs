@@ -16,7 +16,7 @@ public sealed class TeamsController(AppDbContext db, ScopeAccessService access) 
     public async Task<ActionResult<PagedResult<TeamListDto>>> Get([FromQuery] PagedQuery q, [FromQuery] int? sectorId, CancellationToken ct)
     {
         var p = await access.GetAsync(ct);
-        var query = db.Teams.AsNoTracking().Where(x => x.IsActive && x.Sector.IsActive && (p.IsSuperAdmin || p.TeamIds.Contains(x.Id)));
+        var query = db.Teams.AsNoTracking().Where(x => x.IsActive && x.Sector.IsActive && (p.HasFullAccess || p.TeamIds.Contains(x.Id)));
         if (sectorId.HasValue) query = query.Where(x => x.SectorId == sectorId);
         if (q.Term is { } t) query = query.Where(x => x.NameAr.Contains(t) || x.NameEn.Contains(t) || x.Sector.NameAr.Contains(t) || x.Sector.NameEn.Contains(t));
         return await query.OrderBy(x => x.Sector.NameEn).ThenBy(x => x.NameEn).Select(Map).ToPagedAsync(q, ct);

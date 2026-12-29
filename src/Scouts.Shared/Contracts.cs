@@ -2,9 +2,17 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Scouts.Shared;
 
+/// <summary>
+/// Identity role names (seeded by DatabaseSeeder from <see cref="All"/>).
+///  - SuperAdmin: everything, incl. the Users &amp; Roles page.   - Admin: all data, NO user/role management.
+///  - Member: a scout member's own sign-in.
+///  - *Leader / *Assistant: synced AUTOMATICALLY from leader assignments (LeadersController). They are informative only:
+///    access comes from assignments (ScopeAccessService), so they are never edited by hand (<see cref="Manual"/>).
+/// </summary>
 public static class AppRoles
 {
     public const string SuperAdmin = "SuperAdmin";
+    public const string Admin = "Admin";
     public const string GroupLeader = "GroupLeader";
     public const string GroupAssistant = "GroupAssistant";
     public const string SectorLeader = "SectorLeader";
@@ -13,7 +21,9 @@ public static class AppRoles
     public const string TeamAssistant = "TeamAssistant";
     public const string Member = "Member";
     public const string LeadershipRoles = "SuperAdmin,GroupLeader,GroupAssistant,SectorLeader,SectorAssistant,TeamLeader,TeamAssistant";
-    public static readonly string[] All = [SuperAdmin, GroupLeader, GroupAssistant, SectorLeader, SectorAssistant, TeamLeader, TeamAssistant, Member];
+    public static readonly string[] All = [SuperAdmin, Admin, GroupLeader, GroupAssistant, SectorLeader, SectorAssistant, TeamLeader, TeamAssistant, Member];
+    /// <summary>Roles a SuperAdmin may give/remove on the Users page. The others follow leader assignments.</summary>
+    public static readonly string[] Manual = [SuperAdmin, Admin, Member];
 }
 
 public enum ScopeType { Group = 1, Sector = 2, Team = 3 }
@@ -165,16 +175,36 @@ public sealed record TeamListDto(int Id, int SectorId, string SectorNameAr, stri
 
 // What the signed-in user may do (GET api/auth/permissions). The client only uses it to hide buttons;
 // the API always re-checks with ScopeAccessService.
+//  HasFullAccess  = SuperAdmin or Admin role: every group/sector/team and everything in them.
+//  CanManageUsers = SuperAdmin only: the Users & Roles page (api/users).
 //  *Ids      = every id the user can manage (assignment scope expanded downwards: group -> its sectors -> their teams).
 //  Lead*Ids  = same, but only from "Leader" positions (not assistants). Needed to assign other leaders.
-public sealed record PermissionsDto(bool IsSuperAdmin, IReadOnlyList<int> GroupIds, IReadOnlyList<int> SectorIds, IReadOnlyList<int> TeamIds, IReadOnlyList<int> LeadGroupIds, IReadOnlyList<int> LeadSectorIds, IReadOnlyList<int> LeadTeamIds)
+public sealed record PermissionsDto(bool HasFullAccess, IReadOnlyList<int> GroupIds, IReadOnlyList<int> SectorIds, IReadOnlyList<int> TeamIds, IReadOnlyList<int> LeadGroupIds, IReadOnlyList<int> LeadSectorIds, IReadOnlyList<int> LeadTeamIds, bool CanManageUsers = false)
 {
     public static readonly PermissionsDto None = new(false, [], [], [], [], [], []);
-    public bool CanManageGroup(int id) => IsSuperAdmin || GroupIds.Contains(id);
-    public bool CanManageSector(int id) => IsSuperAdmin || SectorIds.Contains(id);
-    public bool CanManageTeam(int id) => IsSuperAdmin || TeamIds.Contains(id);
-    public bool CanCreateSectors => IsSuperAdmin || GroupIds.Count > 0;
-    public bool CanCreateTeams => IsSuperAdmin || SectorIds.Count > 0;
-    public bool CanWorkWithMembers => IsSuperAdmin || TeamIds.Count > 0;
-    public bool CanAssignLeaders => IsSuperAdmin || LeadGroupIds.Count > 0 || LeadSectorIds.Count > 0 || LeadTeamIds.Count > 0;
+    public bool CanManageGroup(int id) => HasFullAccess || GroupIds.Contains(id);
+    public bool CanManageSector(int id) => HasFullAccess || SectorIds.Contains(id);
+    public bool CanManageTeam(int id) => HasFullAccess || TeamIds.Contains(id);
+    public bool CanCreateSectors => HasFullAccess || GroupIds.Count > 0;
+    public bool CanCreateTeams => HasFullAccess || SectorIds.Count > 0;
+    public bool CanWorkWithMembers => HasFullAccess || TeamIds.Count > 0;
+    public bool CanAssignLeaders => HasFullAccess || LeadGroupIds.Count > 0 || LeadSectorIds.Count > 0 || LeadTeamIds.Count > 0;
 }
+
+// ---- Users & Roles page (SuperAdmin only, api/users) ----------------------------------------------------------
+/// <summary>Kind = "Leader" | "Member" | "Account" (sign-in only, e.g. an Admin). LockedUntil null = can sign in.</summary>
+public sealed record UserDto(string Id, string Email, string NameAr, string NameEn, string Kind, IReadOnlyList<string> Roles,
+    bool IsProtected, bool IsSelf, DateTimeOffset? LockedUntil, DateTime CreatedAtUtc);
+public sealed record RoleDto(string Name, int UserCount, bool IsManual);
+
+/// <summary>A sign-in account not linked to a leader or member (e.g. an Admin).</summary>
+public sealed class CreateUserRequest
+{
+    [Required, EmailAddress, MaxLength(200)] public string Email { get; set; } = string.Empty;
+    [Required, MaxLength(200)] public string DisplayName { get; set; } = string.Empty;
+    [Required, MinLength(12)] public string TemporaryPassword { get; set; } = string.Empty;
+    public List<string> Roles { get; set; } = [];
+}
+/// <summary>The complete set of MANUAL roles (AppRoles.Manual) the user should have; leader roles are left alone.</summary>
+public sealed class UserRolesRequest { public List<string> Roles { get; set; } = []; }
+public sealed class ResetPasswordRequest { [Required, MinLength(12)] public string NewPassword { get; set; } = string.Empty; }

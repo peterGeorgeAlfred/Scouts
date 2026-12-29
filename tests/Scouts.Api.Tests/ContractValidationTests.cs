@@ -28,4 +28,22 @@ public sealed class ContractValidationTests
         Assert.Contains(AppRoles.SuperAdmin, AppRoles.All);
         Assert.DoesNotContain(AppRoles.Member, AppRoles.LeadershipRoles.Split(','));
     }
+
+    [Fact]
+    public void AdminRole_IsSeededAndAssignable_LeaderRolesAreNotManual()
+    {
+        Assert.Contains(AppRoles.Admin, AppRoles.All);          // DatabaseSeeder creates every role in All
+        Assert.Contains(AppRoles.Admin, AppRoles.Manual);       // the Users page may give it
+        Assert.All(AppRoles.Manual, r => Assert.Contains(r, AppRoles.All));
+        Assert.DoesNotContain(AppRoles.TeamLeader, AppRoles.Manual); // leader roles follow assignments only
+    }
+
+    [Fact]
+    public void FullAccess_ManagesEverything_ButOnlyCanManageUsersWhenSet()
+    {
+        var admin = new PermissionsDto(true, [], [], [], [], [], []);
+        Assert.True(admin.CanManageGroup(42) && admin.CanCreateTeams && admin.CanAssignLeaders);
+        Assert.False(admin.CanManageUsers);
+        Assert.False(PermissionsDto.None.CanManageUsers || PermissionsDto.None.HasFullAccess);
+    }
 }

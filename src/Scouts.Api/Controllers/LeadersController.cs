@@ -25,7 +25,7 @@ public sealed class LeadersController(AppDbContext db, ScopeAccessService access
         var p = await access.GetAsync(ct);
         if (!await access.IsAnyLeaderAsync(ct)) return Forbid();
         var query = db.Leaders.AsNoTracking().Where(x => x.IsActive);
-        if (!p.IsSuperAdmin)
+        if (!p.HasFullAccess)
         {
             var canAssign = p.CanAssignLeaders;
             query = query.Where(x => x.Assignments.Any(a => a.IsActive &&
@@ -186,7 +186,7 @@ public sealed class LeadersController(AppDbContext db, ScopeAccessService access
     private async Task<bool> CanEditLeader(int leaderId, CancellationToken ct)
     {
         var p = await access.GetAsync(ct);
-        if (p.IsSuperAdmin) return true;
+        if (p.HasFullAccess) return true;
         var scopes = await db.LeaderAssignments.Where(x => x.LeaderId == leaderId && x.IsActive).Select(x => new { x.ScopeType, x.ScopeId }).ToListAsync(ct);
         if (scopes.Count == 0) return p.CanAssignLeaders;
         foreach (var s in scopes) if (!await access.CanAssignOnScopeAsync(s.ScopeType, s.ScopeId, ct)) return false;
