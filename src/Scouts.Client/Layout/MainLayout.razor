@@ -20,6 +20,7 @@
             <MudTooltip Text="@Ui.T("ToggleTheme")">
                 <MudIconButton Icon="@(Ui.IsDark ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)" Color="Color.Inherit" OnClick="Ui.ToggleThemeAsync" aria-label="@Ui.T("ToggleTheme")" />
             </MudTooltip>
+            <UserBadge />
             <LanguageSwitch />
             <MudTooltip Text="@Ui.T("SignOut")">
                 <MudIconButton Icon="@Icons.Material.Filled.Logout" Color="Color.Inherit" OnClick="Logout" aria-label="@Ui.T("SignOut")" />

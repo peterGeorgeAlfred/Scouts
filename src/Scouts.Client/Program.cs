@@ -18,6 +18,7 @@ builder.Services.AddScoped<AuthHeaderHandler>();
 builder.Services.AddScoped(sp => new HttpClient(sp.GetRequiredService<AuthHeaderHandler>()) { BaseAddress = new Uri(apiBaseUrl) });
 builder.Services.AddScoped<ApiClient>();
 builder.Services.AddScoped<PermissionService>();
+builder.Services.AddScoped<ProfileService>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<AuthenticationStateProvider, JwtAuthenticationStateProvider>();
 builder.Services.AddAuthorizationCore();

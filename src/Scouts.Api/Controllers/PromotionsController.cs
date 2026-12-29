@@ -21,7 +21,8 @@ public sealed class PromotionsController(AppDbContext db, ScopeAccessService acc
         if (sectorId.HasValue) query = query.Where(x => x.Team.SectorId == sectorId);
         if (groupId.HasValue) query = query.Where(x => x.Team.Sector.GroupId == groupId);
         var members = await query.Include(x => x.AcademicGrade).Include(x => x.Team).ToListAsync(ct);
-        var teamGrades = await db.TeamGrades.AsNoTracking().Select(x => new { x.TeamId, x.AcademicGradeId, x.Team.SectorId, x.Team.DefaultGenderId }).ToListAsync(ct);
+        // Targets must be in scope too: a sector can hold teams the user does not manage.
+        var teamGrades = await db.TeamGrades.AsNoTracking().Where(x => allowed.Contains(x.TeamId)).Select(x => new { x.TeamId, x.AcademicGradeId, x.Team.SectorId, x.Team.DefaultGenderId }).ToListAsync(ct);
         var result = new List<PromotionPreviewDto>();
         foreach (var member in members)
         {
@@ -52,7 +53,7 @@ public sealed class PromotionsController(AppDbContext db, ScopeAccessService acc
         {
             if (!member.AcademicGrade.NextGradeId.HasValue) { skipped++; continue; }
             var nextGradeId = member.AcademicGrade.NextGradeId.Value;
-            var targetTeamId = await db.TeamGrades.Where(x => x.AcademicGradeId == nextGradeId && x.Team.SectorId == member.Team.SectorId && (x.Team.DefaultGenderId == null || x.Team.DefaultGenderId == member.GenderId)).Select(x => (int?)x.TeamId).FirstOrDefaultAsync(ct);
+            var targetTeamId = await db.TeamGrades.Where(x => allowed.Contains(x.TeamId) && x.AcademicGradeId == nextGradeId && x.Team.SectorId == member.Team.SectorId && (x.Team.DefaultGenderId == null || x.Team.DefaultGenderId == member.GenderId)).Select(x => (int?)x.TeamId).FirstOrDefaultAsync(ct);
             if (targetTeamId is null && await db.TeamGrades.AnyAsync(x => x.TeamId == member.TeamId && x.AcademicGradeId == nextGradeId, ct)) targetTeamId = member.TeamId;
             if (targetTeamId is null) { skipped++; continue; }
             db.MemberGradeHistories.Add(new MemberGradeHistory { MemberId = member.Id, FromGradeId = member.AcademicGradeId, ToGradeId = nextGradeId, FromTeamId = member.TeamId, ToTeamId = targetTeamId.Value, PromotionRunId = run.Id });

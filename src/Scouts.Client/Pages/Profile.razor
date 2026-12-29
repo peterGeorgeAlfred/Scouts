@@ -1,5 +1,6 @@
 @page "/profile"
 @attribute [Authorize]
+@inject ProfileService ProfileState
 
 <PageTitle>@Ui.T("Profile")</PageTitle>
 <div class="page-heading">
@@ -84,6 +85,7 @@ else
         {
             Snackbar.Add(Ui.T("Saved"), Severity.Success);
             await Load();
+            await ProfileState.RefreshAsync();
         }
         else
         {

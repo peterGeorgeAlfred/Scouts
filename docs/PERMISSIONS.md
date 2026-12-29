@@ -27,6 +27,8 @@ Lead*Ids   = the same, but only from positions whose RoleName does not end with 
 ```
 Cached for the request (scoped service).
 
+Promotions only suggest or move to target teams inside the user's scope, even when the sector holds other teams.
+
 ## Controller pattern
 ```csharp
 [ApiController, Route("api/things"), Authorize]          // any signed-in user

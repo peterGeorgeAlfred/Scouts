@@ -1,6 +1,7 @@
 @page "/leaders/new"
 @page "/leaders/{Id:int}"
 @attribute [Authorize]
+@inject ProfileService ProfileState
 @* Create / edit a leader.
    1) Details (create also makes a sign-in account with the temporary password).
    2) After saving: documents (photo, birth certificate) and ASSIGNMENTS.
@@ -146,7 +147,7 @@ else
         _saving = true;
         try
         {
-            if (Id is int id) { if (await SendAsync(() => Api.PutAsync($"api/leaders/{id}", _r))) await LoadLeader(id); return; }
+            if (Id is int id) { if (await SendAsync(() => Api.PutAsync($"api/leaders/{id}", _r))) { await LoadLeader(id); await ProfileState.RefreshAsync(); } return; }
             using var response = await Api.PostAsync("api/leaders", _r);
             if (!response.IsSuccessStatusCode) { Snackbar.Add(await ApiErrors.ReadAsync(response), Severity.Error); return; }
             Snackbar.Add(T("Saved"), Severity.Success);
@@ -196,6 +197,6 @@ else
     private async Task Upload(InputFileChangeEventArgs e, bool certificate)
     {
         if (e.File.Size > 5 * 1024 * 1024) { Snackbar.Add(T("FileTooLarge"), Severity.Warning); return; }
-        if (await SendAsync(() => Api.UploadAsync($"api/leaders/{_leader!.Id}/{(certificate ? "birth-certificate" : "profile-image")}", e.File))) await LoadLeader(_leader!.Id);
+        if (await SendAsync(() => Api.UploadAsync($"api/leaders/{_leader!.Id}/{(certificate ? "birth-certificate" : "profile-image")}", e.File))) { await LoadLeader(_leader!.Id); await ProfileState.RefreshAsync(); }
     }
 }
