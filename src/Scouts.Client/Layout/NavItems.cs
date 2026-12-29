@@ -22,12 +22,12 @@ public static class NavItems
         if (perms.IsAnyLeader)
         {
             items.Add(new("dashboard", Icons.Material.Filled.Dashboard, "Dashboard", InBottomBar: true));
-            items.Add(new("members", Icons.Material.Filled.Groups, "Members", InBottomBar: true));
-            items.Add(new("meetings", Icons.Material.Filled.EventAvailable, "Meetings", InBottomBar: true));
-            items.Add(new("teams", Icons.Material.Filled.Diversity3, "Teams", InBottomBar: true));
             items.Add(new("structure", Icons.Material.Filled.AccountTree, "Structure"));
             if (p.HasFullAccess || p.GroupIds.Count > 0) items.Add(new("groups", Icons.Material.Filled.Flag, "Groups"));
             if (p.HasFullAccess || p.SectorIds.Count > 0) items.Add(new("sectors", Icons.Material.Filled.Workspaces, "Sectors"));
+            items.Add(new("teams", Icons.Material.Filled.Diversity3, "Teams", InBottomBar: true));
+            items.Add(new("members", Icons.Material.Filled.Groups, "Members", InBottomBar: true));
+            items.Add(new("meetings", Icons.Material.Filled.EventAvailable, "Meetings", InBottomBar: true));
             items.Add(new("leaders", Icons.Material.Filled.SupervisorAccount, "Leaders"));
             if (p.CanCreateTeams) items.Add(new("promotions", Icons.Material.Filled.TrendingUp, "Promotions"));
             if (p.CanManageUsers) // SuperAdmin only: users & roles, system activity
