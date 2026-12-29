@@ -208,3 +208,13 @@ public sealed class CreateUserRequest
 /// <summary>The complete set of MANUAL roles (AppRoles.Manual) the user should have; leader roles are left alone.</summary>
 public sealed class UserRolesRequest { public List<string> Roles { get; set; } = []; }
 public sealed class ResetPasswordRequest { [Required, MinLength(12)] public string NewPassword { get; set; } = string.Empty; }
+
+// ---- System activity (SuperAdmin only): audit trail (api/audit) + action log (api/activity) -------------------
+// Times are UTC (the client shows local time). TraceId links an action (request) to the data changes it made.
+public sealed record AuditChangeDto(string Field, string? Old, string? New);
+public sealed record AuditEntryDto(long Id, DateTime UtcTime, string? UserEmail, string Action, string EntityType, string EntityId,
+    string? LabelAr, string? LabelEn, IReadOnlyList<AuditChangeDto> Changes, string? TraceId);
+public sealed record ActionLogDto(long Id, DateTime UtcTime, string? UserEmail, bool SignedIn, string Method, string Path, string? Query,
+    string? Area, string? Operation, int StatusCode, int DurationMs, string? Ip, string? UserAgent, string? TraceId, int ChangeCount);
+/// <summary>Last 24 hours, for the tiles on the Action log page.</summary>
+public sealed record ActivitySummaryDto(int Requests, int Failed, int FailedSignIns, int DataChanges);

@@ -23,7 +23,8 @@
 - `dotnet build` while the client dev server (`dotnet run`) is running → the app hangs on the loading logo (the server keeps the old file list). Restart the client after building.
 
 ## EF Core / database
-- **`EnsureCreatedAsync`, no migrations**: new tables/columns are NOT created on an existing DB. Either add a migration baseline first (ROADMAP) or avoid schema changes.
+- **Schema changes need a migration** (`dotnet ef migrations add ...`, see CLAUDE.md rule 6). `EnsureCreated` is gone; a new property without a migration = "Invalid column name" at runtime.
+- `dotnet ef` builds the API: stop a running API first (it locks `bin/`). The EF tools may warn they are older than the runtime: harmless.
 - A relationship configured with `.WithMany()` while the principal has a collection navigation creates a **second shadow FK** (`MeetingId1`) and the navigation is always empty. Always name the navigation: `.WithMany(m => m.Attendance)`. (Fixed for Meeting/Attendance; old DBs still have an unused nullable `MeetingId1` column.)
 - All FKs are `Restrict` → delete children (or soft-delete) first. `BudgetTransaction.MeetingId` is `NoAction`: delete transactions before the meeting.
 - `IReadOnlyList<int>.Contains(x)` inside LINQ-to-EF is fine (translated to `IN` / OPENJSON).

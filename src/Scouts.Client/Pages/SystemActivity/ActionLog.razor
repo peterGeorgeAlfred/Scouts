@@ -1,0 +1,118 @@
+@page "/activity"
+@attribute [Authorize]
+@using Scouts.Client.Pages.SystemActivity
+@* ACTION LOG - SUPERADMIN ONLY (P.CanManageUsers; API: policy SuperAdminOnly).
+   Every API request: who (or the e-mail typed at sign-in), what, when, result, duration, IP, device.
+   - Tiles: last 24 hours; "Failed sign-ins" filters the list.
+   - Filters: method, outcome, date range, search (user / path / IP). ?traceId= shows one request.
+   - "N changes" opens the audit trail for that request (same TraceId). Rows are read-only.
+   Mobile: cards (cell-title = time, cell-actions = buttons). *@
+
+@if (!P.CanManageUsers)
+{
+    <PageHeader Title="@T("ActionLog")" />
+    <MudAlert Severity="Severity.Warning">@T("Forbidden")</MudAlert>
+}
+else
+{
+    <PageHeader Title="@T("ActionLog")" Subtitle="@T("ActionLogSubtitle")">
+        @if (TraceId is not null)
+        {
+            <MudChip T="string" Color="Color.Info" OnClose="ClearTrace" CloseIcon="@Icons.Material.Filled.Close">@T("OneRequestFilter")</MudChip>
+        }
+    </PageHeader>
+
+    @if (_summary is { } s)
+    {
+        <MudGrid Spacing="2" Class="mb-3">
+            <MudItem xs="6" md="3"><MudPaper Class="activity-tile pa-3" Elevation="1"><MudText Typo="Typo.h5">@s.Requests</MudText><MudText Typo="Typo.caption">@T("Requests") · @T("Last24h")</MudText></MudPaper></MudItem>
+            <MudItem xs="6" md="3"><MudPaper Class="activity-tile pa-3" Elevation="1"><MudText Typo="Typo.h5" Color="@(s.Failed > 0 ? Color.Warning : Color.Default)">@s.Failed</MudText><MudText Typo="Typo.caption">@T("FailedRequests")</MudText></MudPaper></MudItem>
+            <MudItem xs="6" md="3">
+                <MudPaper Class="activity-tile activity-tile-link pa-3" Elevation="1" @onclick="@(() => OutcomeChanged("failedsignins"))" role="button" tabindex="0" title="@T("FailedSignIns")">
+                    <MudText Typo="Typo.h5" Color="@(s.FailedSignIns > 0 ? Color.Error : Color.Default)">@s.FailedSignIns</MudText><MudText Typo="Typo.caption">@T("FailedSignIns")</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6" md="3">
+                <MudPaper Class="activity-tile activity-tile-link pa-3" Elevation="1" @onclick="@(() => Nav.NavigateTo("audit"))" role="link" tabindex="0" title="@T("AuditTrail")">
+                    <MudText Typo="Typo.h5">@s.DataChanges</MudText><MudText Typo="Typo.caption">@T("DataChanges")</MudText>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    }
+
+    <PagedTable @ref="_table" TItem="ActionLogDto" Load="@(q => Api.PagedAsync<ActionLogDto>("api/activity", q, ("method", _method), ("outcome", _outcome), ("from", ActivityText.UtcStart(_from)), ("to", ActivityText.UtcStart(_to, endOfDay: true)), ("traceId", TraceId)))">
+        <Filters>
+            <MudSelect T="string" Value="_method" ValueChanged="MethodChanged" Label="@T("Method")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense">
+                @foreach (var m in new[] { "GET", "POST", "PUT", "DELETE" }) { <MudSelectItem T="string" Value="@m">@T($"Method_{m}") (@m)</MudSelectItem> }
+            </MudSelect>
+            <MudSelect T="string" Value="_outcome" ValueChanged="OutcomeChanged" Label="@T("Result")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense">
+                @foreach (var o in new[] { "success", "failed", "signins", "failedsignins" }) { <MudSelectItem T="string" Value="@o">@T($"Outcome_{o}")</MudSelectItem> }
+            </MudSelect>
+            <MudDatePicker Date="_from" DateChanged="FromChanged" Label="@T("FromDate")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudDatePicker Date="_to" DateChanged="ToChanged" Label="@T("ToDate")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" />
+        </Filters>
+        <Header>
+            <MudTh>@T("When")</MudTh>
+            <MudTh>@T("User")</MudTh>
+            <MudTh>@T("AuditActionLabel")</MudTh>
+            <MudTh>@T("Result")</MudTh>
+            <MudTh>@T("Duration")</MudTh>
+            <MudTh>@T("IpAddress")</MudTh>
+            <MudTh></MudTh>
+        </Header>
+        <Row>
+            <MudTd DataLabel="@T("When")" Class="cell-title">@ActivityText.Local(context.UtcTime)</MudTd>
+            <MudTd DataLabel="@T("User")">
+                @if (context.UserEmail is null) { <span class="muted">@T("Anonymous")</span> }
+                else { <span dir="ltr">@context.UserEmail</span> }
+            </MudTd>
+            <MudTd DataLabel="@T("AuditActionLabel")" Class="cell-block">
+                <div>@ActivityText.Action(T, context)</div>
+                <div class="muted activity-path" dir="ltr">@context.Method @context.Path</div>
+            </MudTd>
+            <MudTd DataLabel="@T("Result")">
+                <MudChip T="string" Size="Size.Small" Color="@ActivityText.StatusColor(context.StatusCode)">@context.StatusCode · @T(context.StatusCode < 400 ? "Outcome_success" : "Outcome_failed")</MudChip>
+            </MudTd>
+            <MudTd DataLabel="@T("Duration")"><span dir="ltr">@context.DurationMs ms</span></MudTd>
+            <MudTd DataLabel="@T("IpAddress")"><span dir="ltr">@context.Ip</span></MudTd>
+            <MudTd Class="cell-actions">
+                <div class="d-flex gap-1 row-actions">
+                    @if (context.ChangeCount > 0)
+                    {
+                        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.History"
+                                   Href="@($"audit?traceId={Uri.EscapeDataString(context.TraceId ?? "")}")">@T("ViewChanges", context.ChangeCount)</MudButton>
+                    }
+                    <MudTooltip Text="@T("ViewDetails")">
+                        <MudIconButton Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" OnClick="() => Details(context)" aria-label="@T("ViewDetails")" />
+                    </MudTooltip>
+                </div>
+            </MudTd>
+        </Row>
+    </PagedTable>
+}
+
+@code {
+    [SupplyParameterFromQuery] public string? TraceId { get; set; }
+    private PagedTable<ActionLogDto>? _table;
+    private ActivitySummaryDto? _summary;
+    private string? _method, _outcome;
+    private DateTime? _from, _to;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (P.CanManageUsers) _summary = await ApiErrors.TryLoadAsync(() => Api.GetAsync<ActivitySummaryDto>("api/activity/summary"));
+    }
+
+    private Task Reload() => _table!.ReloadAsync();
+    private async Task MethodChanged(string? v) { _method = v; await Reload(); }
+    private async Task OutcomeChanged(string? v) { _outcome = v; await Reload(); }
+    private async Task FromChanged(DateTime? v) { _from = v; await Reload(); }
+    private async Task ToChanged(DateTime? v) { _to = v; await Reload(); }
+    private async Task ClearTrace() { TraceId = null; Nav.NavigateTo("activity", replace: true); await Reload(); }
+
+    private async Task Details(ActionLogDto row)
+    {
+        var parameters = new DialogParameters<ActionLogDetailsDialog> { { x => x.Row, row } };
+        await Dialogs.ShowAsync<ActionLogDetailsDialog>(T("ViewDetails"), parameters);
+    }
+}

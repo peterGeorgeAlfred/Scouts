@@ -1,14 +1,17 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Scouts.Shared;
 
 namespace Scouts.Api.Data;
 
+/// <summary>Startup: brings the schema up to date (EF migrations), then seeds roles, lookups and the protected SuperAdmin.</summary>
 public sealed class DatabaseSeeder(AppDbContext db, UserManager<ApplicationUser> users, RoleManager<IdentityRole> roles, IConfiguration configuration, ILogger<DatabaseSeeder> logger)
 {
     public async Task SeedAsync()
     {
-        await db.Database.EnsureCreatedAsync();
+        await MigrateAsync();
 
         foreach (var role in AppRoles.All)
             if (!await roles.RoleExistsAsync(role))
@@ -55,6 +58,28 @@ public sealed class DatabaseSeeder(AppDbContext db, UserManager<ApplicationUser>
 
         await SeedProtectedSuperAdminAsync();
     }
+
+    /// <summary>
+    /// Applies pending EF migrations (Data/Migrations). New database: everything is created.
+    /// Database created BEFORE migrations existed (EnsureCreated: all tables, no __EFMigrationsHistory): the first
+    /// migration (InitialCreate = that same schema) is recorded as applied without running it, so only newer
+    /// migrations run (e.g. AddAuditLog). Runs once; afterwards the history table exists.
+    /// </summary>
+    private async Task MigrateAsync()
+    {
+        var history = db.GetService<IHistoryRepository>();
+        if (await db.Database.CanConnectAsync() && !await history.ExistsAsync() && await TableExistsAsync("AspNetUsers"))
+        {
+            var baseline = db.Database.GetMigrations().First();
+            await db.Database.ExecuteSqlRawAsync(history.GetCreateIfNotExistsScript());
+            await db.Database.ExecuteSqlRawAsync(history.GetInsertScript(new HistoryRow(baseline, ProductInfo.GetVersion())));
+            logger.LogWarning("Existing database (created before migrations) was baselined at {Migration}.", baseline);
+        }
+        await db.Database.MigrateAsync();
+    }
+
+    private async Task<bool> TableExistsAsync(string table) =>
+        await db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = {0}", table).SingleAsync() > 0;
 
     private static LeadershipPosition Position(string ar, string en, string role, ScopeType scope, int order) =>
         new() { NameAr = ar, NameEn = en, RoleName = role, ScopeType = scope, SortOrder = order };

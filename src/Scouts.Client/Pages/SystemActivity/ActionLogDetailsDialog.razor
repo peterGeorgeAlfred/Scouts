@@ -1,0 +1,33 @@
+@using Scouts.Client.Pages.SystemActivity
+@* Everything recorded for one request (ActionLog row). Read-only. Technical values (path, IP, device, request id)
+   are left-to-right in both languages. "N changes" jumps to the audit trail filtered to this request. *@
+<MudDialog>
+    <DialogContent>
+        <MudSimpleTable Dense="true" Elevation="0" Class="details-table">
+            <tbody>
+                <tr><th>@T("When")</th><td>@ActivityText.Local(Row.UtcTime)</td></tr>
+                <tr><th>@T("User")</th><td dir="ltr">@(Row.UserEmail ?? T("Anonymous"))@(Row.UserEmail is not null && !Row.SignedIn ? $" ({T("Outcome_failedsignins")})" : "")</td></tr>
+                <tr><th>@T("AuditActionLabel")</th><td>@ActivityText.Action(T, Row)</td></tr>
+                <tr><th>@T("Path")</th><td dir="ltr" class="activity-path">@Row.Method @Row.Path@Row.Query</td></tr>
+                <tr><th>@T("Result")</th><td><MudChip T="string" Size="Size.Small" Color="@ActivityText.StatusColor(Row.StatusCode)">@Row.StatusCode</MudChip></td></tr>
+                <tr><th>@T("Duration")</th><td dir="ltr">@Row.DurationMs ms</td></tr>
+                <tr><th>@T("IpAddress")</th><td dir="ltr">@Row.Ip</td></tr>
+                <tr><th>@T("Device")</th><td dir="ltr" class="activity-path">@Row.UserAgent</td></tr>
+                <tr><th>@T("RequestId")</th><td dir="ltr" class="activity-path">@Row.TraceId</td></tr>
+            </tbody>
+        </MudSimpleTable>
+    </DialogContent>
+    <DialogActions>
+        @if (Row.ChangeCount > 0)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.History" OnClick="OpenChanges">@T("ViewChanges", Row.ChangeCount)</MudButton>
+        }
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => Dialog.Close()">@T("Close")</MudButton>
+    </DialogActions>
+</MudDialog>
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Parameter, EditorRequired] public ActionLogDto Row { get; set; } = default!;
+
+    private void OpenChanges() { Dialog.Close(); Nav.NavigateTo($"audit?traceId={Uri.EscapeDataString(Row.TraceId ?? "")}"); }
+}

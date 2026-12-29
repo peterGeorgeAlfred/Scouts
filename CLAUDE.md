@@ -25,23 +25,24 @@ Dev login: the SuperAdmin from `src/Scouts.Api/appsettings.json` (`Seed:SuperAdm
 After changing client code, restart the client and hard-reload the browser (the PWA service worker caches the old build).
 
 ## Golden rules
-1. **Permissions = scope, not roles.** API controllers use `[Authorize]` + `ScopeAccessService` checks. Never add `[Authorize(Roles = "...")]` (role claims in tokens are stale until the token expires). Full access (SuperAdmin or Admin role) = `p.HasFullAccess`; SuperAdmin-only (Users & Roles) = `[Authorize(Policy = AppPolicies.ManageUsers)]` / `p.CanManageUsers`. Both are read from the DB per request. See `docs/PERMISSIONS.md`.
+1. **Permissions = scope, not roles.** API controllers use `[Authorize]` + `ScopeAccessService` checks. Never add `[Authorize(Roles = "...")]` (role claims in tokens are stale until the token expires). Full access (SuperAdmin or Admin role) = `p.HasFullAccess`; SuperAdmin-only (users & roles, audit trail, action log) = `[Authorize(Policy = AppPolicies.SuperAdminOnly)]` / `p.CanManageUsers`. Both are read from the DB per request. See `docs/PERMISSIONS.md`.
 2. **Every list endpoint is paged**: `GET api/<entity>?page=&pageSize=&search=&<filters>` → `PagedResult<T>`; use `[FromQuery] PagedQuery q` + `.ToPagedAsync(q, ct)` (`Services/Mappings.cs`).
 3. **Every page/component inherits `AppComponentBase`** (set in `_Imports.razor`). Use `T("Key")` for text and `N(ar, en)` for bilingual DB values. Do **not** `@inject UiStateService/ApiClient/ISnackbar` in pages – the base class already has `Ui, Api, Snackbar, Dialogs, Nav, Perms`.
 4. **Every new text key goes in BOTH `Resources/en.json` and `Resources/ar.json`** (same key, same order). No hard-coded UI strings.
 5. **RTL**: use logical CSS (`margin-inline-start`, `inset-inline-end`), never `left/right`. Phones/emails/IDs: add `Class="ltr-input"`. Don't flip anchors manually – `MudRTLProvider` in the layouts does it.
-6. **No schema changes without a migration plan.** The DB is created with `EnsureCreatedAsync` (no migrations yet), so new columns/tables are NOT added to existing databases. See ROADMAP "Migrations".
+6. **Schema changes = EF migrations.** Change the entity/model, then `dotnet ef migrations add <Name> --project src/Scouts.Api -o Data/Migrations` (stop the running API first: it locks the build). Startup applies pending migrations (`DatabaseSeeder.MigrateAsync`); databases created before migrations were baselined automatically. Never go back to `EnsureCreated`.
 7. Write short comments explaining *why* (rules, traps) at the top of each file/class – this codebase is maintained by different models; comments are the hand-off.
 8. Keep DTO projections in one place (`Mappings.cs` or a static `Map` in the controller). `MemberDto` is only built in `Mappings.Member`.
 9. **Mobile first.** Design for a 390px phone first, then widen. `app.css` base rules = phone, `min-width` queries for 600px/960px. Below 960px there is no drawer: `BottomNav` (4 shortcuts + "More" sheet) replaces it. Use `PageHeader AddText/AddHref|OnAdd` for the create button (becomes a floating button on phones), `BackHref` for back, `cell-title`/`cell-actions`/`cell-block` on `MudTd`, `.form-actions` for Save/Cancel. Menu pages are listed once in `Layout/NavItems.cs`. See `docs/HOW-TO-ADD-A-PAGE.md`.
 10. **Errors are handled globally – never show raw exceptions.** API: `GlobalExceptionHandler` returns ProblemDetails. Client: `ApiHttpHandler` (server down, timeout, token refresh) + `ServerStatusBanner` + `ErrorBoundary`/`ErrorView` in the layouts. In pages use `SendAsync(...)` for changes and `ErrorText(ex)` / `ApiErrors.ReadAsync(response)` for messages (translated). See `docs/ARCHITECTURE.md` "Error handling".
+11. **Everything is audited automatically – don't add logging code.** Every `SaveChangesAsync` writes the audit trail (old/new values, secrets excluded) and every request is in the action log. Never write to `AuditEntries`/`ActionLogs` by hand or offer edit/delete for them. New secret-like columns: add them to `AuditCollector.SkippedProperties`. See `docs/ARCHITECTURE.md` "Audit trail & action log".
 
 ## Folder map
 ```
 src/Scouts.Shared/Contracts.cs        DTOs, requests (validation attrs), enums, PagedQuery/PagedResult, PermissionsDto
 src/Scouts.Api/Controllers/           one controller per entity: Groups, Sectors, Teams, Members, Leaders, Meetings (+Auth, Dashboard, Lookups, Promotions, Structure, Users)
-src/Scouts.Api/Services/              ScopeAccessService (permissions), Mappings (projections + paging), FileStorageService
-src/Scouts.Api/Data/                  AppDbContext (entities + model config), DatabaseSeeder (lookups, roles, protected SuperAdmin)
+src/Scouts.Api/Services/              ScopeAccessService (permissions), SuperAdminPolicy, GlobalExceptionHandler, Mappings (projections + paging), FileStorageService, Audit/ (AuditCollector, ActionLogging)
+src/Scouts.Api/Data/                  AppDbContext (entities + model config + audit on save), AuditModels, Migrations/, DatabaseSeeder (migrate, lookups, roles, protected SuperAdmin)
 src/Scouts.Client/Components/         AppComponentBase, PagedTable<T>, PageHeader, RowActions, PersonCell, TeamSelect, ColorUtil
 src/Scouts.Client/Layout/             MainLayout, EmptyLayout (login), NavItems (menu list), NavMenu (desktop), BottomNav (phones), LanguageSwitch, AppTheme
 src/Scouts.Client/Pages/<Entity>/     <Entity>s.razor (list) + <Entity>Edit.razor (page) or <Entity>Dialog.razor (small forms)

@@ -30,7 +30,12 @@ public static class NavItems
             if (p.HasFullAccess || p.SectorIds.Count > 0) items.Add(new("sectors", Icons.Material.Filled.Workspaces, "Sectors"));
             items.Add(new("leaders", Icons.Material.Filled.SupervisorAccount, "Leaders"));
             if (p.CanCreateTeams) items.Add(new("promotions", Icons.Material.Filled.TrendingUp, "Promotions"));
-            if (p.CanManageUsers) items.Add(new("users", Icons.Material.Filled.ManageAccounts, "Users")); // SuperAdmin only
+            if (p.CanManageUsers) // SuperAdmin only: users & roles, system activity
+            {
+                items.Add(new("users", Icons.Material.Filled.ManageAccounts, "Users"));
+                items.Add(new("activity", Icons.Material.Filled.ReceiptLong, "ActionLog"));
+                items.Add(new("audit", Icons.Material.Filled.History, "AuditTrail"));
+            }
         }
         // Members (non-leaders) only have their profile: give it a bottom-bar slot.
         items.Add(new("profile", Icons.Material.Filled.AccountCircle, "Profile", InBottomBar: !perms.IsAnyLeader));

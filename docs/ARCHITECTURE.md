@@ -30,7 +30,8 @@ Lookups: Gender, AcademicGrade (ordered, NextGradeId chain), LeadershipPosition 
 ```
 - Soft delete: Group/Sector/Team/Leader use `IsActive=false`. Members: hard delete if no history, else `Status=Inactive` (API returns 200 "archived").
 - All FKs are `Restrict` except Meeting → Attendance (`Cascade`).
-- DB is created by `EnsureCreatedAsync` in `DatabaseSeeder` (no migrations yet).
+- Schema = EF migrations in `Data/Migrations`, applied at startup by `DatabaseSeeder.MigrateAsync` (pre-migration databases are baselined at `InitialCreate` automatically).
+- `AuditEntries` (audit trail) and `ActionLogs` (action log): no FKs to users on purpose (history survives deleting a user).
 
 ## API endpoints (all under `/api`, all `[Authorize]`)
 Lists accept `page` (1-based), `pageSize` (max 200), `search` and return `PagedResult<T> { items, totalCount }`.
@@ -49,6 +50,8 @@ Lists accept `page` (1-based), `pageSize` (max 200), `search` and return `PagedR
 | dashboard | `GET dashboard` | stats for teams in scope |
 | promotions | `GET promotions/preview`, `POST promotions/execute` | needs a sector in scope |
 | users | `GET users?role=`, `GET users/roles`, `POST users`, `PUT users/{id}/roles`, `POST users/{id}/lock`, `POST users/{id}/unlock`, `POST users/{id}/reset-password`, `DELETE users/{id}` | SuperAdmin only (policy `ManageUsers`); see PERMISSIONS.md for the safety rules |
+| audit | `GET audit?entityType=&action=&from=&to=&traceId=`, `GET audit/entity-types` | audit trail, read-only, SuperAdmin only |
+| activity | `GET activity?method=&outcome=&from=&to=&traceId=`, `GET activity/summary` | action log, read-only, SuperAdmin only. outcome = success, failed, signins, failedsignins |
 
 ## Client pages
 | Route | File | Kind |
@@ -56,6 +59,8 @@ Lists accept `page` (1-based), `pageSize` (max 200), `search` and return `PagedR
 | `/login` | Pages/Login.razor | EmptyLayout |
 | `/dashboard`, `/structure`, `/profile`, `/promotions` | Pages/*.razor | read-mostly |
 | `/users` | Pages/Users/Users.razor + UserDialog, UserRolesDialog, ResetPasswordDialog | SuperAdmin only: accounts, roles, lock, reset password |
+| `/activity?traceId=` | Pages/SystemActivity/ActionLog.razor + ActionLogDetailsDialog | SuperAdmin only: every request |
+| `/audit?traceId=` | Pages/SystemActivity/AuditTrail.razor + AuditDetailsDialog | SuperAdmin only: every data change |
 | `/groups` | Pages/Groups/Groups.razor + GroupDialog | list + dialog |
 | `/sectors?groupId=` | Pages/Sectors/Sectors.razor + SectorDialog | list + dialog |
 | `/teams?sectorId=` | Pages/Teams/Teams.razor + TeamDialog | list + dialog |
@@ -92,3 +97,18 @@ Rules for pages:
 - Your own `catch`: `catch (Exception ex) { Snackbar.Add(ErrorText(ex), Severity.Error); }` (or set a `_loadFailed` flag and show `LoadFailed` + Retry). Never show `ex.Message`.
 - Non-success response you handle yourself: `await ApiErrors.ReadAsync(response)`.
 - Only a real 401 (after the refresh failed) signs the user out. Server down keeps the tokens and uses the cached user (`currentUser` in localStorage), so the app still opens offline; MainLayout reloads permissions + page when the connection is restored.
+
+## Audit trail & action log (automatic – SuperAdmin pages `/audit`, `/activity`)
+| | Audit trail (`AuditEntries`) | Action log (`ActionLogs`) |
+|---|---|---|
+| What | every data change: Created / Updated / Deleted, field-by-field old → new | every API request: who, what, result, duration, IP, device |
+| Written by | `AppDbContext.SaveChangesAsync` → `Services/Audit/AuditCollector.cs` (same save; Identity's UserManager and the seeder included) | `ActionLogMiddleware` (outermost) → `ActionLogQueue` → `ActionLogWriter` (background, batches every ~2 s) |
+| Who | signed-in user's id + e-mail; null = "System" (startup, background) | user, or the e-mail typed at sign-in (failed sign-ins) |
+| Never stored | password hash, security/concurrency stamps, tokens, failed-login counter, Identity token rows | request/response bodies, passwords |
+| Not recorded | changes that change nothing; CreatedAtUtc/UpdatedAtUtc | OPTIONS, `/health`, `/uploads`, `/openapi` |
+| Retention | forever | forever, or `Audit:ActionLogRetentionDays` in appsettings (daily cleanup) |
+
+- **TraceId** (= `HttpContext.TraceIdentifier`) is on both: the action log shows "N data changes" for a request and opens the audit trail filtered to it, and back.
+- If writing the audit rows fails after the data was saved, the error is logged and the request still succeeds (losing an audit row beats failing a request that already changed data). Inside an outer transaction they are written in it.
+- Neither table can be edited or deleted through the API. Field names are the C# property names on purpose (exact, the same in both languages); record types and actions are translated (`Entity_*`, `AuditAction_*`).
+- The IP is the direct connection's. Behind a reverse proxy, add `UseForwardedHeaders` first or every row shows the proxy's IP.

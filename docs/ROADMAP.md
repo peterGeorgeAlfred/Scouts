@@ -10,10 +10,10 @@ Status after the "individual CRUD pages + scope permissions + localization" pass
 - Bugs fixed: login nested-form reload, attendance counts always 0 (shadow FK), re-activated assignment didn't get its role, MudBlazor 9 removed parameters (profile photo, dashboard chart).
 
 ## Next (suggested order) – each page needs a "heavy review"
-1. **EF migrations baseline**: `dotnet ef migrations add InitialCreate`, switch `EnsureCreatedAsync` → `MigrateAsync`. For existing DBs, create the baseline and mark it applied (insert into `__EFMigrationsHistory`). Required before ANY schema change.
+1. ~~EF migrations baseline~~ **done** (InitialCreate + automatic baseline of existing DBs; new tables via migrations).
 2. **Per-page review** (UX + validation): Members (photo in edit page, grade filtered by team's allowed grades), Leaders (password reset by admin), Meetings (date range filter, show collector name in list), Attendance (mobile layout).
 3. **Sorting** in `PagedTable` (add `SortBy/Desc` to `PagedQuery`, whitelist columns in each controller).
-4. **Users admin page** (API exists: `api/users`) – list, lock/unlock, reset password.
+4. ~~Users admin page~~ **done** (`/users`). Also done: audit trail (`/audit`) and action log (`/activity`), SuperAdmin only.
 5. **Budget page** (BudgetTransactions: expenses, transfers between leaders) – entity exists, no UI yet.
 6. **Server-side validation messages in Arabic**: API returns English strings; map to keys or return error codes.
 7. **Tests**: integration tests for `ScopeAccessService` rules (team leader cannot touch another team, assistant cannot assign, etc.).

@@ -66,7 +66,7 @@ Identity roles are still synced on assign/unassign (`LeadersController`) for inf
 - `ScopeAccessService.GetAsync` reads the user's **roles and lockout from the database** on every request (not from the token):
   SuperAdmin or Admin → `HasFullAccess` (all teams); SuperAdmin only → `CanManageUsers`; locked/deleted account → nothing.
   So granting/removing a role or locking an account works on the user's very next request.
-- `UsersController` uses `[Authorize(Policy = AppPolicies.ManageUsers)]` (`Services/ManageUsersPolicy.cs`), which asks ScopeAccessService.
+- `UsersController`, `AuditController`, `ActivityController` use `[Authorize(Policy = AppPolicies.SuperAdminOnly)]` (`Services/SuperAdminPolicy.cs`), which asks ScopeAccessService. Client: `P.CanManageUsers` shows the Users / Action log / Audit trail menu items.
   Don't use `[Authorize(Roles = "SuperAdmin")]` anymore – token roles are stale until the token expires.
 - Roles editable on the page: `AppRoles.Manual` = SuperAdmin, Admin, Member. Leader roles (GroupLeader…) follow assignments – never edit them by hand.
 - Safety rules (API + UI): the protected account (`Seed:SuperAdminEmail`) can't be deleted, locked, password-reset there or lose SuperAdmin;

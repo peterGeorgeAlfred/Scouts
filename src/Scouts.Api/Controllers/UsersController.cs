@@ -9,7 +9,7 @@ using Scouts.Shared;
 namespace Scouts.Api.Controllers;
 
 /// <summary>
-/// Users &amp; Roles page - SUPERADMIN ONLY (policy ManageUsers, checked against the DB on every request).
+/// Users &amp; Roles page - SUPERADMIN ONLY (policy SuperAdminOnly, checked against the DB on every request).
 ///  - Roles a SuperAdmin can give/remove: AppRoles.Manual (SuperAdmin, Admin, Member).
 ///    Leader roles (GroupLeader...) are NEVER changed here: they follow leader assignments (LeadersController).
 ///  - Safety rules (also enforced in the UI, but the API is the truth):
@@ -19,7 +19,7 @@ namespace Scouts.Api.Controllers;
 ///    lifetime; ScopeAccessService already treats a locked user as having no access).
 ///  - Delete is refused (409) when the user recorded attendance or ran promotions (FK history): lock instead.
 /// </summary>
-[ApiController, Route("api/users"), Authorize(Policy = AppPolicies.ManageUsers)]
+[ApiController, Route("api/users"), Authorize(Policy = AppPolicies.SuperAdminOnly)]
 public sealed class UsersController(AppDbContext db, UserManager<ApplicationUser> users, ScopeAccessService access, IConfiguration configuration) : ControllerBase
 {
     private static readonly DateTimeOffset LockedForever = DateTimeOffset.MaxValue;

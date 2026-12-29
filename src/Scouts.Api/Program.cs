@@ -15,9 +15,10 @@ builder.Services.AddAuthentication(options =>
     options.DefaultScheme = IdentityConstants.BearerScheme;
 }).AddBearerToken(IdentityConstants.BearerScheme);
 
-builder.Services.AddAuthorization(options => options.AddPolicy(AppPolicies.ManageUsers,
-    policy => policy.RequireAuthenticatedUser().AddRequirements(new ManageUsersRequirement())));
-builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, ManageUsersHandler>();
+// SuperAdmin-only endpoints (users & roles, audit trail, action log): DB-checked, see SuperAdminPolicy.cs.
+builder.Services.AddAuthorization(options => options.AddPolicy(AppPolicies.SuperAdminOnly,
+    policy => policy.RequireAuthenticatedUser().AddRequirements(new SuperAdminRequirement())));
+builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, SuperAdminHandler>();
 builder.Services.AddIdentityCore<ApplicationUser>(options =>
 {
     options.User.RequireUniqueEmail = true;
@@ -41,6 +42,10 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ScopeAccessService>();
 builder.Services.AddScoped<FileStorageService>();
 builder.Services.AddScoped<DatabaseSeeder>();
+// Action log: middleware -> in-memory queue -> background writer (Services/Audit/ActionLogging.cs).
+// The audit trail needs no registration: AppDbContext writes it on every save.
+builder.Services.AddSingleton<Scouts.Api.Services.Audit.ActionLogQueue>();
+builder.Services.AddHostedService<Scouts.Api.Services.Audit.ActionLogWriter>();
 // Every error leaves the API as ProblemDetails JSON (never an HTML page or a stack trace): see GlobalExceptionHandler.
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
@@ -53,7 +58,8 @@ builder.Services.AddCors(options => options.AddPolicy("Client", policy =>
 }));
 
 var app = builder.Build();
-app.UseExceptionHandler();   // first: catches exceptions from everything below
+app.UseMiddleware<Scouts.Api.Services.Audit.ActionLogMiddleware>(); // outermost: logs the status the client really receives
+app.UseExceptionHandler();   // catches exceptions from everything below
 app.UseStatusCodePages();    // empty 4xx/5xx bodies (Forbid(), NotFound()) become ProblemDetails too
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 app.UseHttpsRedirection();

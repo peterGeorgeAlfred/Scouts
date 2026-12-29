@@ -188,8 +188,15 @@ public sealed class MemberGradeHistory : EntityBase
     public DateTime PromotedAtUtc { get; set; } = DateTime.UtcNow;
 }
 
-public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbContext<ApplicationUser>(options)
+/// <summary>
+/// Schema changes = EF migrations (Data/Migrations), applied at startup by DatabaseSeeder (docs/ROADMAP "Migrations" done).
+/// Every SaveChangesAsync also writes the AUDIT TRAIL (AuditEntry rows) - see the override at the bottom.
+/// IHttpContextAccessor (optional) tells who made the change; no HttpContext = the system (seeding, background writer).
+/// </summary>
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IHttpContextAccessor? http = null, ILogger<AppDbContext>? logger = null) : IdentityDbContext<ApplicationUser>(options)
 {
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+    public DbSet<ActionLog> ActionLogs => Set<ActionLog>();
     public DbSet<Gender> Genders => Set<Gender>();
     public DbSet<AcademicGrade> AcademicGrades => Set<AcademicGrade>();
     public DbSet<LeadershipPosition> LeadershipPositions => Set<LeadershipPosition>();
@@ -251,12 +258,55 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
         builder.Entity<BudgetTransaction>().HasOne(x => x.Meeting).WithMany().HasForeignKey(x => x.MeetingId).OnDelete(DeleteBehavior.NoAction);
         builder.Entity<AttendanceRecord>().HasOne(x => x.RecordedByUser).WithMany().HasForeignKey(x => x.RecordedByUserId).OnDelete(DeleteBehavior.Restrict);
         builder.Entity<PromotionRun>().HasOne(x => x.ExecutedByUser).WithMany().HasForeignKey(x => x.ExecutedByUserId).OnDelete(DeleteBehavior.Restrict);
+
+        // Audit trail + action log (Super admin pages /audit and /activity). Indexes match the page filters.
+        builder.Entity<AuditEntry>(e =>
+        {
+            e.Property(x => x.UserId).HasMaxLength(450); e.Property(x => x.UserEmail).HasMaxLength(256);
+            e.Property(x => x.Action).HasMaxLength(16); e.Property(x => x.EntityType).HasMaxLength(100); e.Property(x => x.EntityId).HasMaxLength(100);
+            e.Property(x => x.LabelAr).HasMaxLength(210); e.Property(x => x.LabelEn).HasMaxLength(210); e.Property(x => x.TraceId).HasMaxLength(100);
+            e.HasIndex(x => x.UtcTime); e.HasIndex(x => new { x.EntityType, x.EntityId }); e.HasIndex(x => x.UserId); e.HasIndex(x => x.TraceId);
+        });
+        builder.Entity<ActionLog>(e =>
+        {
+            e.Property(x => x.UserId).HasMaxLength(450); e.Property(x => x.UserEmail).HasMaxLength(256);
+            e.Property(x => x.Method).HasMaxLength(10); e.Property(x => x.Path).HasMaxLength(400); e.Property(x => x.Query).HasMaxLength(1000);
+            e.Property(x => x.Area).HasMaxLength(100); e.Property(x => x.Operation).HasMaxLength(100);
+            e.Property(x => x.Ip).HasMaxLength(64); e.Property(x => x.UserAgent).HasMaxLength(400); e.Property(x => x.TraceId).HasMaxLength(100);
+            e.HasIndex(x => x.UtcTime); e.HasIndex(x => x.UserId); e.HasIndex(x => x.TraceId); e.HasIndex(x => x.StatusCode);
+        });
     }
 
-    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    private bool _writingAudit;
+
+    /// <summary>
+    /// Every save: stamps UpdatedAtUtc, then writes the audit trail.
+    ///  1. capture what is about to change (old values),  2. save,  3. save the AuditEntry rows (new keys known now).
+    /// If an outer transaction is open (e.g. MembersController create) the audit rows are part of it.
+    /// Otherwise step 3 is a second save: if it fails the error is logged and the user's change stays saved
+    /// (losing an audit row is better than failing a request that already changed data).
+    /// Only the async overload is overridden: all app code and Identity use SaveChangesAsync.
+    /// </summary>
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         foreach (var entry in ChangeTracker.Entries<EntityBase>().Where(x => x.State == EntityState.Modified))
             entry.Entity.UpdatedAtUtc = DateTime.UtcNow;
-        return base.SaveChangesAsync(cancellationToken);
+        if (_writingAudit) return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+
+        var pending = await Services.Audit.AuditCollector.CaptureAsync(this, cancellationToken);
+        var result = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        if (pending.Count == 0) return result;
+
+        var context = http?.HttpContext;
+        AuditEntries.AddRange(Services.Audit.AuditCollector.Build(pending, context?.User, context?.TraceIdentifier));
+        _writingAudit = true;
+        try { await base.SaveChangesAsync(true, cancellationToken); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            foreach (var e in ChangeTracker.Entries<AuditEntry>().Where(x => x.State == EntityState.Added).ToList()) e.State = EntityState.Detached;
+            logger?.LogError(ex, "Writing the audit trail failed for {Count} change(s)", pending.Count);
+        }
+        finally { _writingAudit = false; }
+        return result;
     }
 }

@@ -3,7 +3,7 @@
 Follow the existing **Groups** (small, dialog) or **Members** (big, edit page) code as the template – copy, rename, adjust.
 Example below: `Badge` belonging to a `Team`.
 
-## 1. Entity (only if the table is new – read GOTCHAS "EnsureCreated" first!)
+## 1. Entity (only if the table is new – then add a migration: CLAUDE.md rule 6)
 `src/Scouts.Api/Data/AppDbContext.cs`
 ```csharp
 public sealed class Badge : EntityBase { public int TeamId { get; set; } public Team Team { get; set; } = null!; public string NameAr { get; set; } = ""; public string NameEn { get; set; } = ""; }
