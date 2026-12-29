@@ -1,13 +1,9 @@
 @page "/profile"
 @attribute [Authorize]
 @inject ProfileService ProfileState
+@* The signed-in user's own profile + photo / birth-certificate upload. Mobile: upload buttons fill the row (44px tall). *@
 
-<PageTitle>@Ui.T("Profile")</PageTitle>
-<div class="page-heading">
-    <div>
-        <MudText Typo="Typo.h4">@Ui.T("Profile")</MudText>
-    </div>
-</div>
+<PageHeader Title="@T("Profile")" />
 
 @if (_loadFailed)
 {

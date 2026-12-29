@@ -6,6 +6,7 @@
 | `MudForm` renders its own `<form>` | Wrapping it in `<form @onsubmit>` + `ButtonType.Submit` → nested forms, browser posts natively, page reloads, handler never runs (login was broken by this) | One MudForm only, `ButtonType.Button` + `OnClick`; Enter via `OnKeyDown` (see Login.razor) |
 | Providers outside `MudRTLProvider` | Arabic: dialog field labels and popovers stay LTR | Put Popover/Dialog/Snackbar providers inside `MudRTLProvider` (both layouts) |
 | Fixed input line-height (`1.1876em`) and label `1.15rem` | Arabic letters clipped in fields | `html[lang="ar"]` overrides at the end of app.css |
+| `MudSelect Class="..."` | Class lands on an INNER element, not the outer `.mud-select` box, so flex/width rules on it do nothing (filters would not sit side by side) | Size it from the parent: `.toolbar > .mud-select` (app.css) |
 | `MudMenu` inside `MudTooltip` | Menu never opens (tooltip eats the click) | Don't wrap; put `title=` on the MudMenu |
 | Removed/renamed parameters (`MudAvatar Image/Alt`, `MudChart InputData/InputLabels`, `MudGrid AlignItems`, `MudTextField AutoComplete`) | Build only WARNS `MUD0002`, the feature silently doesn't work (no photo, empty chart) | Treat MUD0002 as an error. Avatar: `<MudAvatar><MudImage Src=.. /></MudAvatar>`. Chart: `ChartSeries` + `ChartLabels`. Attributes for the inner input: `UserAttributes` |
 | `MudSelect MultiSelection` | `SelectedValues` is `IReadOnlyCollection<T>` | declare the field with that type |
@@ -18,6 +19,7 @@
 - Same component, different route (`/leaders/new` → `/leaders/5`): Blazor reuses the instance → `OnInitializedAsync` doesn't run again. Use `OnParametersSetAsync`.
 - Translated text stored in a field at init time won't update on language change – compute it during render.
 - After client changes the PWA service worker / browser cache can serve the old DLLs → hard reload, or unregister the service worker in DevTools.
+- `dotnet build` while the client dev server (`dotnet run`) is running → the app hangs on the loading logo (the server keeps the old file list). Restart the client after building.
 
 ## EF Core / database
 - **`EnsureCreatedAsync`, no migrations**: new tables/columns are NOT created on an existing DB. Either add a migration baseline first (ROADMAP) or avoid schema changes.

@@ -2,14 +2,14 @@
 @page "/meetings/{Id:int}"
 @attribute [Authorize]
 @* Create / edit a weekly meeting. On create every active team member gets an "Absent" row, then we go to the attendance page.
-   Team is locked after creation. Collected amount must have the leader who holds the money. *@
+   Team is locked after creation. Collected amount must have the leader who holds the money.
+   Mobile: one column, sticky Save bar (.form-actions). *@
 
-<PageHeader Title="@T(Id is null ? "NewMeeting" : "EditMeeting")">
+<PageHeader Title="@T(Id is null ? "NewMeeting" : "EditMeeting")" BackHref="meetings">
     @if (Id is int id)
     {
         <MudButton Variant="Variant.Outlined" Color="Color.Success" StartIcon="@Icons.Material.Filled.FactCheck" Href="@($"meetings/{id}/attendance")">@T("TakeAttendance")</MudButton>
     }
-    <MudButton Variant="Variant.Text" StartIcon="@(Ui.IsRtl ? Icons.Material.Filled.ArrowForward : Icons.Material.Filled.ArrowBack)" Href="meetings">@T("Back")</MudButton>
 </PageHeader>
 
 @if (_loadFailed) { <MudAlert Severity="Severity.Error">@T("LoadFailed")</MudAlert> }
@@ -35,9 +35,9 @@ else
             </MudItem>
             <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.Notes" Label="@T("Notes")" Variant="Variant.Outlined" /></MudItem>
         </MudGrid>
-        <div class="d-flex gap-2 mt-4 flex-wrap">
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Save" Disabled="_saving">@T("Save")</MudButton>
+        <div class="form-actions">
             <MudButton Variant="Variant.Text" Href="meetings">@T("Cancel")</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Save" Disabled="_saving">@T("Save")</MudButton>
         </div>
     </MudPaper>
 }

@@ -3,12 +3,7 @@
 @* Teams (فرق) list: filter by sector, search, paging, create/edit (dialog), delete.
    Create/delete need the parent sector in scope; a team leader can edit their own team. *@
 
-<PageHeader Title="@T("Teams")" Subtitle="@T("TeamsSubtitle")">
-    @if (P.CanCreateTeams)
-    {
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => Edit(null)">@T("AddTeam")</MudButton>
-    }
-</PageHeader>
+<PageHeader Title="@T("Teams")" Subtitle="@T("TeamsSubtitle")" AddText="@T("AddTeam")" OnAdd="() => Edit(null)" CanAdd="P.CanCreateTeams" />
 
 <PagedTable @ref="_table" TItem="TeamListDto" Load="@(q => Api.PagedAsync<TeamListDto>("api/teams", q, ("sectorId", SectorId)))">
     <Filters>
@@ -24,13 +19,13 @@
         <MudTh></MudTh>
     </Header>
     <Row>
-        <MudTd DataLabel="@T("Name")"><span class="team-dot" style="background:@context.Color"></span>@N(context.NameAr, context.NameEn)</MudTd>
+        <MudTd DataLabel="@T("Name")" Class="cell-title"><span class="team-dot" style="background:@context.Color"></span>@N(context.NameAr, context.NameEn)</MudTd>
         <MudTd DataLabel="@T("Sector")">@N(context.SectorNameAr, context.SectorNameEn)</MudTd>
         <MudTd DataLabel="@T("AllowedGrades")">@GradeNames(context.GradeIds)</MudTd>
         <MudTd DataLabel="@T("MemberCount")"><MudLink Href="@($"members?teamId={context.Id}")">@context.MemberCount</MudLink></MudTd>
-        <MudTd>
+        <MudTd Class="cell-actions">
             <RowActions OnEdit="() => Edit(context)" OnDelete="() => Delete(context)" CanDelete="P.CanManageSector(context.SectorId)">
-                <MudTooltip Text="@T("Meetings")"><MudIconButton Icon="@Icons.Material.Filled.EventAvailable" Size="Size.Small" Href="@($"meetings?teamId={context.Id}")" /></MudTooltip>
+                <MudTooltip Text="@T("Meetings")"><MudIconButton Icon="@Icons.Material.Filled.EventAvailable" Size="Size.Small" Href="@($"meetings?teamId={context.Id}")" aria-label="@T("Meetings")" /></MudTooltip>
             </RowActions>
         </MudTd>
     </Row>

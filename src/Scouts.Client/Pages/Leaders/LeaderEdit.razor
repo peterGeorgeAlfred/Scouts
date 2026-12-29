@@ -6,11 +6,10 @@
    1) Details (create also makes a sign-in account with the temporary password).
    2) After saving: documents (photo, birth certificate) and ASSIGNMENTS.
       Assigning a leader to a sector (قطاع) or team (فرقة) immediately lets them manage it: members, meetings, attendance...
-      (rules: docs/PERMISSIONS.md, enforced by ScopeAccessService in the API). *@
+      (rules: docs/PERMISSIONS.md, enforced by ScopeAccessService in the API).
+   Mobile: one column, phone keyboards per field, sticky Save bar (.form-actions). *@
 
-<PageHeader Title="@T(Id is null ? "AddLeader" : "EditLeader")">
-    <MudButton Variant="Variant.Text" StartIcon="@(Ui.IsRtl ? Icons.Material.Filled.ArrowForward : Icons.Material.Filled.ArrowBack)" Href="leaders">@T("Back")</MudButton>
-</PageHeader>
+<PageHeader Title="@T(Id is null ? "AddLeader" : "EditLeader")" BackHref="leaders" />
 
 @if (_loadFailed) { <MudAlert Severity="Severity.Error">@T("LoadFailed")</MudAlert> }
 else if (_loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
@@ -30,16 +29,16 @@ else
             </MudItem>
             <MudItem xs="12" md="4"><MudDatePicker @bind-Date="_birth" Label="@T("BirthDate")" Required="true" Variant="Variant.Outlined" /></MudItem>
             <MudItem xs="12" md="4"><MudDatePicker @bind-Date="_join" Label="@T("JoinDate")" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.NationalId" Label="@T("NationalId")" Variant="Variant.Outlined" Class="ltr-input" /></MudItem>
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.NationalId" Label="@T("NationalId")" Variant="Variant.Outlined" Class="ltr-input" UserAttributes="@Numeric" /></MudItem>
             <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.Address" Label="@T("Address")" Variant="Variant.Outlined" /></MudItem>
             @if (Id is null)
             {
-                <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.TemporaryPassword" Label="@T("TemporaryPassword")" HelperText="@T("PasswordHelp")" Required="true" InputType="InputType.Password" Variant="Variant.Outlined" /></MudItem>
+                <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.TemporaryPassword" Label="@T("TemporaryPassword")" HelperText="@T("PasswordHelp")" Required="true" InputType="InputType.Password" Variant="Variant.Outlined" UserAttributes="@NewPassword" /></MudItem>
             }
         </MudGrid>
-        <div class="d-flex gap-2 mt-4 flex-wrap">
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Save" Disabled="_saving">@T("Save")</MudButton>
+        <div class="form-actions">
             <MudButton Variant="Variant.Text" Href="leaders">@T("Cancel")</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Save" Disabled="_saving">@T("Save")</MudButton>
         </div>
     </MudPaper>
 
@@ -96,7 +95,7 @@ else
                                 </MudSelect>
                             </MudItem>
                         </MudGrid>
-                        <MudButton Class="mt-3" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.AssignmentInd" OnClick="Assign">@T("Assign")</MudButton>
+                        <MudButton Class="mt-3 assign-button" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.AssignmentInd" OnClick="Assign">@T("Assign")</MudButton>
                     }
                 </MudPaper>
             </MudItem>
@@ -113,6 +112,9 @@ else
     private LookupsDto? _lookups;
     private StructureDto? _structure;
     private bool _loading = true, _loadFailed, _saving;
+    // Phone keyboard hints for the inner <input> (MudTextField passes UserAttributes through).
+    private static readonly Dictionary<string, object?> Numeric = new() { ["inputmode"] = "numeric" };
+    private static readonly Dictionary<string, object?> NewPassword = new() { ["autocomplete"] = "new-password" };
 
     // OnParametersSetAsync (not OnInitialized): after create we navigate /leaders/new -> /leaders/{id} and Blazor reuses this component.
     protected override async Task OnParametersSetAsync()

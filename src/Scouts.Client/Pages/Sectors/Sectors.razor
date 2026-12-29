@@ -3,12 +3,7 @@
 @* Sectors (قطاعات) list: filter by group, search, paging, create/edit (dialog), delete.
    Create/delete need the parent group in scope; edit needs the sector in scope. *@
 
-<PageHeader Title="@T("Sectors")" Subtitle="@T("SectorsSubtitle")">
-    @if (P.CanCreateSectors)
-    {
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => Edit(null)">@T("AddSector")</MudButton>
-    }
-</PageHeader>
+<PageHeader Title="@T("Sectors")" Subtitle="@T("SectorsSubtitle")" AddText="@T("AddSector")" OnAdd="() => Edit(null)" CanAdd="P.CanCreateSectors" />
 
 <PagedTable @ref="_table" TItem="SectorListDto" Load="@(q => Api.PagedAsync<SectorListDto>("api/sectors", q, ("groupId", GroupId)))">
     <Filters>
@@ -23,10 +18,10 @@
         <MudTh></MudTh>
     </Header>
     <Row>
-        <MudTd DataLabel="@T("Name")"><span class="team-dot" style="background:@context.Color"></span>@N(context.NameAr, context.NameEn)</MudTd>
+        <MudTd DataLabel="@T("Name")" Class="cell-title"><span class="team-dot" style="background:@context.Color"></span>@N(context.NameAr, context.NameEn)</MudTd>
         <MudTd DataLabel="@T("Group")">@N(context.GroupNameAr, context.GroupNameEn)</MudTd>
         <MudTd DataLabel="@T("TeamCount")"><MudLink Href="@($"teams?sectorId={context.Id}")">@context.TeamCount</MudLink></MudTd>
-        <MudTd>
+        <MudTd Class="cell-actions">
             <RowActions OnEdit="() => Edit(context)" OnDelete="() => Delete(context)" CanDelete="P.CanManageGroup(context.GroupId)" />
         </MudTd>
     </Row>

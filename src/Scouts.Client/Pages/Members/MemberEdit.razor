@@ -1,11 +1,10 @@
 @page "/members/new"
 @page "/members/{Id:int}"
 @attribute [Authorize]
-@* Create / edit one member. Email + temporary password (create only) also create a sign-in account with role Member. *@
+@* Create / edit one member. Email + temporary password (create only) also create a sign-in account with role Member.
+   Mobile: one column, phone keyboards per field (tel / email / numeric), sticky Save bar (.form-actions). *@
 
-<PageHeader Title="@T(Id is null ? "NewMember" : "EditMember")">
-    <MudButton Variant="Variant.Text" StartIcon="@BackIcon" Href="members">@T("Back")</MudButton>
-</PageHeader>
+<PageHeader Title="@T(Id is null ? "NewMember" : "EditMember")" BackHref="members" />
 
 @if (_loadFailed)
 {
@@ -40,7 +39,7 @@ else
                     @foreach (var s in Enum.GetValues<MemberStatus>()) { <MudSelectItem T="MemberStatus" Value="@s">@T($"Status_{s}")</MudSelectItem> }
                 </MudSelect>
             </MudItem>
-            <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.NationalId" Label="@T("NationalId")" Variant="Variant.Outlined" Class="ltr-input" /></MudItem>
+            <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.NationalId" Label="@T("NationalId")" Variant="Variant.Outlined" Class="ltr-input" UserAttributes="@Numeric" /></MudItem>
             <MudItem xs="12" md="8"><MudTextField @bind-Value="_r.Address" Label="@T("Address")" Variant="Variant.Outlined" /></MudItem>
             <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.GuardianName" Label="@T("GuardianName")" Variant="Variant.Outlined" /></MudItem>
             <MudItem xs="12" md="4"><MudTextField @bind-Value="_r.GuardianMobile" Label="@T("GuardianMobile")" Variant="Variant.Outlined" InputType="InputType.Telephone" Class="ltr-input" /></MudItem>
@@ -48,7 +47,7 @@ else
             @if (Id is null)
             {
                 <MudItem xs="12" md="6"><MudTextField @bind-Value="_r.Email" Label="@T("AccountEmail")" Variant="Variant.Outlined" InputType="InputType.Email" Class="ltr-input" /></MudItem>
-                <MudItem xs="12" md="6"><MudTextField @bind-Value="_r.TemporaryPassword" Label="@T("TemporaryPassword")" HelperText="@T("PasswordHelp")" InputType="InputType.Password" Variant="Variant.Outlined" /></MudItem>
+                <MudItem xs="12" md="6"><MudTextField @bind-Value="_r.TemporaryPassword" Label="@T("TemporaryPassword")" HelperText="@T("PasswordHelp")" InputType="InputType.Password" Variant="Variant.Outlined" UserAttributes="@NewPassword" /></MudItem>
             }
             else
             {
@@ -57,9 +56,9 @@ else
             <MudItem xs="12" md="6"><MudTextField @bind-Value="_r.MedicalNotes" Label="@T("MedicalNotes")" Lines="2" Variant="Variant.Outlined" /></MudItem>
             <MudItem xs="12" md="6"><MudTextField @bind-Value="_r.Notes" Label="@T("Notes")" Lines="2" Variant="Variant.Outlined" /></MudItem>
         </MudGrid>
-        <div class="d-flex gap-2 mt-4 flex-wrap">
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Save" Disabled="_saving">@T("Save")</MudButton>
+        <div class="form-actions">
             <MudButton Variant="Variant.Text" Href="members">@T("Cancel")</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Save" Disabled="_saving">@T("Save")</MudButton>
         </div>
     </MudPaper>
 }
@@ -72,7 +71,9 @@ else
     private DateTime? _birth = DateTime.Today.AddYears(-10), _join = DateTime.Today;
     private LookupsDto? _lookups;
     private bool _loading = true, _loadFailed, _saving;
-    private string BackIcon => Ui.IsRtl ? Icons.Material.Filled.ArrowForward : Icons.Material.Filled.ArrowBack;
+    // Phone keyboard hints for the inner <input> (MudTextField passes UserAttributes through).
+    private static readonly Dictionary<string, object?> Numeric = new() { ["inputmode"] = "numeric" };
+    private static readonly Dictionary<string, object?> NewPassword = new() { ["autocomplete"] = "new-password" };
 
     protected override async Task OnInitializedAsync()
     {

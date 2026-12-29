@@ -1,14 +1,8 @@
 @page "/dashboard"
 @attribute [Authorize]
+@* Leader dashboard for the teams in the user's scope. Mobile first: stat tiles 2 per row, team table as cards (< 960px). *@
 
-<PageTitle>@Ui.T("Dashboard")</PageTitle>
-<div class="page-heading">
-    <div>
-        <MudText Typo="Typo.h4">@Ui.T("Dashboard")</MudText>
-        <MudText Typo="Typo.body2" Color="Color.Secondary">@Ui.T("DashboardSubtitle")</MudText>
-    </div>
-    <MudIcon Icon="@Icons.Material.Filled.Dashboard" Size="Size.Large" Color="Color.Primary" />
-</div>
+<PageHeader Title="@T("Dashboard")" Subtitle="@T("DashboardSubtitle")" />
 
 @if (_loading)
 {
@@ -26,10 +20,10 @@ else if (_data is null)
 }
 else
 {
-    <MudGrid Class="mb-4">
+    <MudGrid Class="mb-4" Spacing="3">
         @foreach (var card in Cards())
         {
-            <MudItem xs="12" sm="6" md="3">
+            <MudItem xs="6" md="3">
                 <MudPaper Class="stat-card pa-4" Elevation="1">
                     <MudIcon Icon="@card.Icon" Color="@card.Color" Size="Size.Large" />
                     <div>
@@ -51,7 +45,7 @@ else
                 }
                 else
                 {
-                    <MudTable Items="_data.Teams" Hover="true" Dense="true" Breakpoint="Breakpoint.Sm">
+                    <MudTable Items="_data.Teams" Hover="true" Dense="true" Breakpoint="Breakpoint.Sm" Elevation="0">
                         <HeaderContent>
                             <MudTh>@Ui.T("Team")</MudTh>
                             <MudTh>@Ui.T("Members")</MudTh>
@@ -60,10 +54,10 @@ else
                             <MudTh>@Ui.T("Collected")</MudTh>
                         </HeaderContent>
                         <RowTemplate>
-                            <MudTd DataLabel="@Ui.T("Team")"><span class="team-dot" style="background:@context.Color"></span>@Localized(context.NameAr, context.NameEn)</MudTd>
+                            <MudTd DataLabel="@Ui.T("Team")" Class="cell-title"><span class="team-dot" style="background:@context.Color"></span>@Localized(context.NameAr, context.NameEn)</MudTd>
                             <MudTd DataLabel="@Ui.T("Members")">@context.MemberCount</MudTd>
                             <MudTd DataLabel="@Ui.T("Meetings")">@context.MeetingCount</MudTd>
-                            <MudTd DataLabel="@Ui.T("Attendance")">
+                            <MudTd DataLabel="@Ui.T("Attendance")" Class="cell-block">
                                 <MudProgressLinear Value="@((double)context.AttendanceRate)" Color="Color.Success" Rounded="true" />
                                 <small>@context.AttendanceRate%</small>
                             </MudTd>

@@ -2,12 +2,7 @@
 @attribute [Authorize]
 @* Groups list: search + paging + create/edit (dialog) + delete. Create/delete = SuperAdmin; edit = group leaders too. *@
 
-<PageHeader Title="@T("Groups")" Subtitle="@T("GroupsSubtitle")">
-    @if (P.IsSuperAdmin)
-    {
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => Edit(null)">@T("AddGroup")</MudButton>
-    }
-</PageHeader>
+<PageHeader Title="@T("Groups")" Subtitle="@T("GroupsSubtitle")" AddText="@T("AddGroup")" OnAdd="() => Edit(null)" CanAdd="P.IsSuperAdmin" />
 
 <PagedTable @ref="_table" TItem="GroupListDto" Load="@(q => Api.PagedAsync<GroupListDto>("api/groups", q))">
     <Header>
@@ -18,11 +13,11 @@
         <MudTh></MudTh>
     </Header>
     <Row>
-        <MudTd DataLabel="@T("Name")">@N(context.NameAr, context.NameEn)</MudTd>
+        <MudTd DataLabel="@T("Name")" Class="cell-title">@N(context.NameAr, context.NameEn)</MudTd>
         <MudTd DataLabel="@T("Phone")"><span dir="ltr">@context.Phone</span></MudTd>
         <MudTd DataLabel="@T("Address")">@context.Address</MudTd>
         <MudTd DataLabel="@T("SectorCount")"><MudLink Href="@($"sectors?groupId={context.Id}")">@context.SectorCount</MudLink></MudTd>
-        <MudTd>
+        <MudTd Class="cell-actions">
             <RowActions OnEdit="() => Edit(context)" OnDelete="() => Delete(context)" CanDelete="P.IsSuperAdmin" />
         </MudTd>
     </Row>

@@ -36,16 +36,14 @@ Copy `GroupsController`/`TeamsController`. Mandatory parts:
 ```razor
 @page "/badges"
 @attribute [Authorize]
-<PageHeader Title="@T("Badges")" Subtitle="@T("BadgesSubtitle")">
-    @if (P.CanWorkWithMembers) { <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => Edit(null)">@T("AddBadge")</MudButton> }
-</PageHeader>
+<PageHeader Title="@T("Badges")" Subtitle="@T("BadgesSubtitle")" AddText="@T("AddBadge")" OnAdd="() => Edit(null)" CanAdd="P.CanWorkWithMembers" />
 <PagedTable @ref="_table" TItem="BadgeDto" Load="@(q => Api.PagedAsync<BadgeDto>("api/badges", q, ("teamId", TeamId)))">
     <Filters><TeamSelect Value="TeamId" ValueChanged="TeamChanged" Clearable="true" Margin="Margin.Dense" Class="filter-select" /></Filters>
     <Header><MudTh>@T("Name")</MudTh><MudTh>@T("Team")</MudTh><MudTh></MudTh></Header>
     <Row>
-        <MudTd DataLabel="@T("Name")">@N(context.NameAr, context.NameEn)</MudTd>
+        <MudTd DataLabel="@T("Name")" Class="cell-title">@N(context.NameAr, context.NameEn)</MudTd>
         <MudTd DataLabel="@T("Team")">@N(context.TeamNameAr, context.TeamNameEn)</MudTd>
-        <MudTd><RowActions OnEdit="() => Edit(context)" OnDelete="() => Delete(context)" CanDelete="P.CanManageTeam(context.TeamId)" /></MudTd>
+        <MudTd Class="cell-actions"><RowActions OnEdit="() => Edit(context)" OnDelete="() => Delete(context)" CanDelete="P.CanManageTeam(context.TeamId)" /></MudTd>
     </Row>
 </PagedTable>
 @code {
@@ -64,16 +62,24 @@ Copy `GroupsController`/`TeamsController`. Mandatory parts:
     }
 }
 ```
-Always put `DataLabel` on `MudTd` (mobile card view shows it).
+**Mobile first** (phones < 960px: rows become cards, no drawer, bottom bar):
+- Always put `DataLabel` on `MudTd` (the card shows it as the row label).
+- `Class="cell-title"` on the main cell (card heading, no label), `Class="cell-actions"` on the `RowActions` cell (bottom of the card, no label), `Class="cell-block"` for wide values (chips, progress bars, inputs: label above value).
+- The create button goes in `PageHeader` (`AddText` + `OnAdd` or `AddHref`, condition in `CanAdd`): filled header button on desktop, floating button above the bottom bar on phones. Don't put it in `ChildContent`.
+- Tables outside `PagedTable`: `Breakpoint="Breakpoint.Sm"` and `Elevation="0"` (Sm everywhere, so all pages switch to cards at the same width).
 
 ## 6. Form – dialog (copy `Pages/Groups/GroupDialog.razor`) or page (copy `Pages/Members/MemberEdit.razor`)
+- Mobile: `MudItem xs="12"` first (one column on phones), then `md=`. Dialogs automatically open as bottom sheets on phones (CSS).
+- Page forms: `<PageHeader ... BackHref="badges" />` (no Back button), and Save/Cancel in `<div class="form-actions">` (Cancel first, Save last – sticky bar above the bottom bar on phones).
+- Phone keyboards: `InputType.Telephone` for phones, `InputType.Email` for emails, `UserAttributes` with `inputmode=numeric` for IDs, `autocomplete=new-password` for passwords you set for someone else.
 - Dialog: `[CascadingParameter] IMudDialogInstance Dialog`, `[Parameter] BadgeDto? Item`, `Require(...)` then `SendAsync(() => Item is null ? Api.PostAsync(...) : Api.PutAsync(...))`, then `Dialog.Close(DialogResult.Ok(true))`.
 - Page: routes `/badges/new` and `/badges/{Id:int}`. If you navigate from `/new` to `/{id}` after create, load in `OnParametersSetAsync` (component is reused).
 - int dropdowns: add `ToStringFunc="@Text(items, x => x.Id, x => N(x.NameAr, x.NameEn))"` so an empty value shows "" not "0".
 - Dates: MudDatePicker binds `DateTime?` → convert with `DateOnly.FromDateTime(...)` / `ToDateTime(TimeOnly.MinValue)`.
 
-## 7. Menu – `src/Scouts.Client/Layout/NavMenu.razor`
-Add a `MudNavLink` inside the right permission `@if`.
+## 7. Menu – `src/Scouts.Client/Layout/NavItems.cs`
+Add one `NavItem` inside the right permission `if`. It then appears in the desktop drawer (NavMenu) and in the phone "More" sheet (BottomNav).
+Set `InBottomBar: true` only for a top-4 daily page (the bar has room for 4 + "More").
 
 ## 8. Verify
-`dotnet build Scouts.sln` (0 errors, no new MUD0002), run both apps, test create/edit/delete/search/paging in **Arabic and English**, and as a team leader (not only SuperAdmin). Add the endpoint to `docs/ARCHITECTURE.md`.
+`dotnet build Scouts.sln` (0 errors, no new MUD0002), run both apps, test create/edit/delete/search/paging in **Arabic and English**, at **phone width (~390px) and desktop**, and as a team leader (not only SuperAdmin). Add the endpoint to `docs/ARCHITECTURE.md`.

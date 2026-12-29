@@ -3,12 +3,8 @@
 @* Members list: filter by team/status, search (name, mobile, national id), paging, edit page, delete, quick photo upload.
    Any leader whose scope contains the team can do all of this. Delete archives members that have history (API decides). *@
 
-<PageHeader Title="@T("Members")" Subtitle="@T("MembersSubtitle")">
-    @if (P.CanWorkWithMembers)
-    {
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd" Href="@($"members/new{(TeamId is null ? "" : $"?teamId={TeamId}")}")">@T("AddMember")</MudButton>
-    }
-</PageHeader>
+<PageHeader Title="@T("Members")" Subtitle="@T("MembersSubtitle")" AddText="@T("AddMember")" AddIcon="@Icons.Material.Filled.PersonAdd"
+            AddHref="@($"members/new{(TeamId is null ? "" : $"?teamId={TeamId}")}")" CanAdd="P.CanWorkWithMembers" />
 
 <PagedTable @ref="_table" TItem="MemberDto" Load="@(q => Api.PagedAsync<MemberDto>("api/members", q, ("teamId", TeamId), ("status", _status)))">
     <Filters>
@@ -26,12 +22,12 @@
         <MudTh></MudTh>
     </Header>
     <Row>
-        <MudTd DataLabel="@T("Member")"><PersonCell ImageUrl="@context.ProfileImageUrl" Name="@N(context.FullNameAr, context.FullNameEn)" /></MudTd>
+        <MudTd DataLabel="@T("Member")" Class="cell-title"><PersonCell ImageUrl="@context.ProfileImageUrl" Name="@N(context.FullNameAr, context.FullNameEn)" /></MudTd>
         <MudTd DataLabel="@T("Team")">@N(context.TeamNameAr, context.TeamNameEn)</MudTd>
         <MudTd DataLabel="@T("Mobile")"><span dir="ltr">@context.Mobile</span></MudTd>
         <MudTd DataLabel="@T("AcademicGrade")">@N(context.AcademicGradeAr, context.AcademicGradeEn)</MudTd>
         <MudTd DataLabel="@T("Status")"><MudChip T="string" Size="Size.Small" Color="@(context.Status == MemberStatus.Active ? Color.Success : Color.Default)">@T($"Status_{context.Status}")</MudChip></MudTd>
-        <MudTd>
+        <MudTd Class="cell-actions">
             <RowActions OnEdit="@(() => Nav.NavigateTo($"members/{context.Id}"))" OnDelete="() => Delete(context)">
                 <MudTooltip Text="@T("ProfilePhoto")">
                     <label class="upload-icon">

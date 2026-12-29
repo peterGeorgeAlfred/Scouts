@@ -13,30 +13,41 @@
     <MudDialogProvider CloseButton="true" MaxWidth="MaxWidth.Medium" FullWidth="true" />
     <MudSnackbarProvider />
     <MudLayout>
+        @* MOBILE FIRST: on phones (< 960px) the bar shows only logo, name and the user's photo. Menu, theme, language and
+           sign out are desktop-only here (d-none d-md-flex); on phones they live in BottomNav's "More" sheet (thumb reach). *@
         <MudAppBar Elevation="1" Color="Color.Primary" Dense="true">
-            <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="ToggleDrawer" aria-label="@Ui.T("OpenMenu")" />
+            <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="ToggleDrawer" aria-label="@Ui.T("OpenMenu")" Class="d-none d-md-inline-flex" />
+            <img src="icons/icon-192.png" alt="" class="appbar-logo d-md-none" />
             <MudText Typo="Typo.h6" Class="mx-2 text-truncate">@Ui.T("AppName")</MudText>
             <MudSpacer />
-            <MudTooltip Text="@Ui.T("ToggleTheme")">
-                <MudIconButton Icon="@(Ui.IsDark ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)" Color="Color.Inherit" OnClick="Ui.ToggleThemeAsync" aria-label="@Ui.T("ToggleTheme")" />
-            </MudTooltip>
+            <div class="d-none d-md-flex align-center">
+                <MudTooltip Text="@Ui.T("ToggleTheme")">
+                    <MudIconButton Icon="@(Ui.IsDark ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)" Color="Color.Inherit" OnClick="Ui.ToggleThemeAsync" aria-label="@Ui.T("ToggleTheme")" />
+                </MudTooltip>
+            </div>
             <UserBadge />
-            <LanguageSwitch />
-            <MudTooltip Text="@Ui.T("SignOut")">
-                <MudIconButton Icon="@Icons.Material.Filled.Logout" Color="Color.Inherit" OnClick="Logout" aria-label="@Ui.T("SignOut")" />
-            </MudTooltip>
+            <div class="d-none d-md-flex align-center">
+                <LanguageSwitch />
+                <MudTooltip Text="@Ui.T("SignOut")">
+                    <MudIconButton Icon="@Icons.Material.Filled.Logout" Color="Color.Inherit" OnClick="Logout" aria-label="@Ui.T("SignOut")" />
+                </MudTooltip>
+            </div>
         </MudAppBar>
-        @* Anchor.Start = left in English, right in Arabic (MudRTLProvider handles it). Do not switch to End for RTL. *@
-        <MudDrawer @bind-Open="_drawerOpen" Elevation="2" Variant="DrawerVariant.Responsive" Anchor="Anchor.Start" ClipMode="DrawerClipMode.Never">
-            @* Render after permissions load: NavMenu has no parameters, so it would not re-render on its own. *@
-            @if (Perms.Loaded) { <NavMenu /> }
-        </MudDrawer>
+        @* Desktop only: MudHidden removes the drawer below 960px (phones use BottomNav), so it can never cover the page there.
+           Anchor.Start = left in English, right in Arabic (MudRTLProvider handles it). Do not switch to End for RTL. *@
+        <MudHidden Breakpoint="Breakpoint.SmAndDown">
+            <MudDrawer @bind-Open="_drawerOpen" Elevation="2" Variant="DrawerVariant.Responsive" Anchor="Anchor.Start" ClipMode="DrawerClipMode.Never">
+                @* Render after permissions load: NavMenu has no parameters, so it would not re-render on its own. *@
+                @if (Perms.Loaded) { <NavMenu /> }
+            </MudDrawer>
+        </MudHidden>
         <MudMainContent>
-            <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="app-content pa-4 mt-2">
+            <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="app-content">
                 @if (Perms.Loaded) { @Body }
                 else { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
             </MudContainer>
         </MudMainContent>
+        @if (Perms.Loaded) { <BottomNav /> }
     </MudLayout>
 </MudRTLProvider>
 

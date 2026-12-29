@@ -1,10 +1,10 @@
 @page "/meetings/{Id:int}/attendance"
 @attribute [Authorize]
-@* Take attendance for one meeting. Fast UX: one toggle group per member, "mark all present", client-side search. *@
+@* Take attendance for one meeting. Fast UX: one toggle group per member, "mark all present", client-side search.
+   Mobile first: each member is a card (name, full-width status buttons, notes); "All present" + Save live in the
+   sticky bottom bar (.form-actions) so they are always under the thumb, however long the list is. *@
 
-<PageHeader Title="@T("TakeAttendance")" Subtitle="@(_meeting is null ? null : $"{N(_meeting.TeamNameAr, _meeting.TeamNameEn)} – {_meeting.Date:d}")">
-    <MudButton Variant="Variant.Text" StartIcon="@(Ui.IsRtl ? Icons.Material.Filled.ArrowForward : Icons.Material.Filled.ArrowBack)" Href="meetings">@T("Back")</MudButton>
-</PageHeader>
+<PageHeader Title="@T("TakeAttendance")" Subtitle="@(_meeting is null ? null : $"{N(_meeting.TeamNameAr, _meeting.TeamNameEn)} – {_meeting.Date:d}")" BackHref="meetings" />
 
 @if (_loadFailed) { <MudAlert Severity="Severity.Error">@T("LoadFailed")</MudAlert> }
 else if (_rows is null) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
@@ -13,34 +13,39 @@ else
     <MudPaper Class="pa-4 section-card" Elevation="1">
         <div class="toolbar">
             <MudTextField @bind-Value="_search" Immediate="true" Placeholder="@T("Search")" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
-                          Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Class="search-box" />
-            <div class="d-flex gap-2 flex-wrap align-center">
+                          Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Class="search-box" aria-label="@T("Search")" />
+            <div class="d-flex gap-3 flex-wrap align-center">
                 <span class="present">@T("Present"): @_rows.Count(r => r.Status is AttendanceStatus.Present or AttendanceStatus.Late)</span>
                 <span class="absent">@T("Absent"): @_rows.Count(r => r.Status == AttendanceStatus.Absent)</span>
-                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.DoneAll" OnClick="AllPresent">@T("AllPresent")</MudButton>
-                <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="Save" Disabled="_saving">@T("SaveAttendance")</MudButton>
             </div>
         </div>
         @if (_rows.Count == 0) { <div class="state-box"><MudText>@T("NoData")</MudText></div> }
-        <MudTable Items="Filtered" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm">
+        <MudTable Items="Filtered" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="0">
             <HeaderContent>
                 <MudTh>@T("Member")</MudTh>
                 <MudTh>@T("Status")</MudTh>
                 <MudTh>@T("Notes")</MudTh>
             </HeaderContent>
             <RowTemplate>
-                <MudTd DataLabel="@T("Member")">@N(context.NameAr, context.NameEn)</MudTd>
-                <MudTd DataLabel="@T("Status")">
-                    <MudToggleGroup T="AttendanceStatus" @bind-Value="context.Status" Size="Size.Small" Color="Color.Primary" CheckMark="false">
+                <MudTd DataLabel="@T("Member")" Class="cell-title">@N(context.NameAr, context.NameEn)</MudTd>
+                <MudTd Class="cell-block">
+                    <MudToggleGroup T="AttendanceStatus" @bind-Value="context.Status" Size="Size.Small" Color="Color.Primary" CheckMark="false" Class="attendance-toggle"
+                                    aria-label="@T("Status")">
                         <MudToggleItem Value="AttendanceStatus.Present" Text="@T("Present")" />
                         <MudToggleItem Value="AttendanceStatus.Late" Text="@T("Late")" />
                         <MudToggleItem Value="AttendanceStatus.Excused" Text="@T("Excused")" />
                         <MudToggleItem Value="AttendanceStatus.Absent" Text="@T("Absent")" />
                     </MudToggleGroup>
                 </MudTd>
-                <MudTd DataLabel="@T("Notes")"><MudTextField @bind-Value="context.Notes" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudTd>
+                <MudTd Class="cell-block">
+                    <MudTextField @bind-Value="context.Notes" Placeholder="@T("Notes")" Variant="Variant.Outlined" Margin="Margin.Dense" aria-label="@T("Notes")" />
+                </MudTd>
             </RowTemplate>
         </MudTable>
+        <div class="form-actions">
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.DoneAll" OnClick="AllPresent">@T("AllPresent")</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="Save" Disabled="_saving">@T("SaveAttendance")</MudButton>
+        </div>
     </MudPaper>
 }
 

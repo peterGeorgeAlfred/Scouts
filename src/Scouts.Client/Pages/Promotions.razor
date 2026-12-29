@@ -1,34 +1,17 @@
 @page "/promotions"
 @attribute [Authorize]
+@* Yearly promotion: preview members whose grade moves up, pick them, promote in one run (API: PromotionsController).
+   Mobile first: each member is a card with its checkbox top-end (.cell-select); "Select all", Refresh and Promote sit in the
+   sticky bottom bar (.form-actions) so they stay under the thumb while scrolling a long list. The confirm step shows there too. *@
 
-<PageTitle>@Ui.T("Promotions")</PageTitle>
-<div class="page-heading">
-    <div>
-        <MudText Typo="Typo.h4">@Ui.T("Promotions")</MudText>
-        <MudText Typo="Typo.body2" Color="Color.Secondary">@Ui.T("PromotionsSubtitle")</MudText>
-    </div>
-</div>
-<MudAlert Severity="Severity.Info" Class="mb-4">@Ui.T("PromotionHelp")</MudAlert>
-
-<MudPaper Class="pa-4 mb-4 section-card" Elevation="1">
-    <MudGrid Class="align-end">
-        <MudItem xs="12" md="4"><MudTextField @bind-Value="_academicYear" Label="@Ui.T("AcademicYear")" Placeholder="2026/2027" Variant="Variant.Outlined" Required="true" RequiredError="@Ui.T("Required")" /></MudItem>
-        <MudItem xs="6" md="4"><MudButton Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true" StartIcon="@Icons.Material.Filled.Refresh" OnClick="Preview" Disabled="_loading">@Ui.T("RefreshPreview")</MudButton></MudItem>
-        <MudItem xs="6" md="4"><MudButton Variant="Variant.Filled" Color="Color.Success" FullWidth="true" Disabled="@(_selected.Count == 0 || _saving)" OnClick="AskToExecute">@Ui.T("PromoteSelected") (@_selected.Count)</MudButton></MudItem>
-    </MudGrid>
-    @if (_confirming)
-    {
-        <MudAlert Severity="Severity.Warning" Class="mt-4" Variant="Variant.Outlined">
-            <div class="d-flex flex-wrap align-center gap-3">
-                <span class="flex-grow-1">@string.Format(Ui.T("ConfirmPromote"), _selected.Count)</span>
-                <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="Execute">@Ui.T("PromoteSelected")</MudButton>
-                <MudButton Variant="Variant.Text" OnClick="@(() => _confirming = false)">@Ui.T("Cancel")</MudButton>
-            </div>
-        </MudAlert>
-    }
-</MudPaper>
+<PageHeader Title="@T("Promotions")" Subtitle="@T("PromotionsSubtitle")" />
+<MudAlert Severity="Severity.Info" Class="mb-4">@T("PromotionHelp")</MudAlert>
 
 <MudPaper Class="pa-4 section-card" Elevation="1">
+    <MudGrid Class="mb-2 align-center">
+        <MudItem xs="12" md="4"><MudTextField @bind-Value="_academicYear" Label="@T("AcademicYear")" Placeholder="2026/2027" Variant="Variant.Outlined" Required="true" RequiredError="@T("Required")" Class="ltr-input" /></MudItem>
+        <MudItem xs="12" md="4"><MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Refresh" OnClick="Preview" Disabled="_loading" Class="assign-button">@T("RefreshPreview")</MudButton></MudItem>
+    </MudGrid>
     @if (_loadFailed)
     {
         <div class="state-box">
@@ -47,10 +30,10 @@
     }
     else
     {
-        <MudTable Items="_rows" Hover="true" Breakpoint="Breakpoint.Md">
+        <MudTable Items="_rows" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="0">
             <HeaderContent>
                 <MudTh>
-                    <MudCheckBox T="bool" Value="@AllPromotableSelected" ValueChanged="ToggleAll" Disabled="@(!_rows.Any(r => r.CanPromote))" aria-label="@Ui.T("PromoteSelected")" />
+                    <MudCheckBox T="bool" Value="@AllPromotableSelected" ValueChanged="ToggleAll" Disabled="@(!_rows.Any(r => r.CanPromote))" aria-label="@T("SelectAll")" />
                 </MudTh>
                 <MudTh>@Ui.T("Member")</MudTh>
                 <MudTh>@Ui.T("CurrentGrade")</MudTh>
@@ -58,10 +41,11 @@
                 <MudTh>@Ui.T("Status")</MudTh>
             </HeaderContent>
             <RowTemplate>
-                <MudTd DataLabel="">
-                    <MudCheckBox T="bool" Value="@_selected.Contains(context.MemberId)" ValueChanged="@(v => Toggle(context.MemberId, v))" Disabled="@(!context.CanPromote)" />
+                <MudTd DataLabel="" Class="cell-select">
+                    <MudCheckBox T="bool" Value="@_selected.Contains(context.MemberId)" ValueChanged="@(v => Toggle(context.MemberId, v))" Disabled="@(!context.CanPromote)"
+                                 aria-label="@Localized(context.MemberNameAr, context.MemberNameEn)" />
                 </MudTd>
-                <MudTd DataLabel="@Ui.T("Member")">@Localized(context.MemberNameAr, context.MemberNameEn)</MudTd>
+                <MudTd DataLabel="@Ui.T("Member")" Class="cell-title">@Localized(context.MemberNameAr, context.MemberNameEn)</MudTd>
                 <MudTd DataLabel="@Ui.T("CurrentGrade")">@Localized(context.CurrentGradeAr, context.CurrentGradeEn)</MudTd>
                 <MudTd DataLabel="@Ui.T("NextGrade")">@(context.NextGradeAr is null ? "—" : Localized(context.NextGradeAr, context.NextGradeEn ?? context.NextGradeAr))</MudTd>
                 <MudTd DataLabel="@Ui.T("Status")">
@@ -81,6 +65,22 @@
             </RowTemplate>
         </MudTable>
     }
+    <div class="form-actions">
+        @if (_confirming)
+        {
+            <span class="full">@string.Format(T("ConfirmPromote"), _selected.Count)</span>
+            <MudButton Variant="Variant.Text" OnClick="@(() => _confirming = false)">@T("Cancel")</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="Execute" Disabled="_saving">@T("PromoteSelected")</MudButton>
+        }
+        else
+        {
+            @if (_rows is { Count: > 0 })
+            {
+                <MudCheckBox T="bool" Value="@AllPromotableSelected" ValueChanged="ToggleAll" Disabled="@(!_rows.Any(r => r.CanPromote))" Label="@T("SelectAll")" Class="grow d-md-none" />
+            }
+            <MudButton Variant="Variant.Filled" Color="Color.Success" Disabled="@(_selected.Count == 0 || _saving)" OnClick="AskToExecute">@T("PromoteSelected") (@_selected.Count)</MudButton>
+        }
+    </div>
 </MudPaper>
 
 @code {

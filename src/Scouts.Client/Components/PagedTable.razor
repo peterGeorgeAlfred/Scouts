@@ -8,8 +8,13 @@
           <Row> <MudTd DataLabel="..">@context.X</MudTd> </Row>
       </PagedTable>
     Load receives a PagedQuery (page/pageSize/search) and returns PagedResult (null = load failed).
+    MOBILE (< 960px): rows become cards (CSS in app.css). Mark cells so the card reads well:
+      Class="cell-title"   first line of the card, no label (name / person / date)
+      Class="cell-actions" the RowActions cell, bottom of the card, no label
+      Class="cell-block"   label above the value (wide content: chips, progress bars, inputs)
+    Phones get a compact pager (no "rows per page").
 *@
-<MudPaper Class="pa-4 section-card" Elevation="1">
+<MudPaper Class="pa-4 section-card list-card" Elevation="1">
     <div class="toolbar">
         <MudTextField T="string" Value="_search" ValueChanged="OnSearch" DebounceInterval="400" Placeholder="@T("Search")"
                       Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined"
@@ -24,7 +29,7 @@
             <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Refresh" OnClick="ReloadAsync">@T("Retry")</MudButton>
         </div>
     }
-    <MudTable @ref="_table" T="TItem" ServerData="ServerData" Hover="true" Breakpoint="Breakpoint.Sm" Loading="_loading"
+    <MudTable @ref="_table" T="TItem" ServerData="ServerData" Hover="true" Breakpoint="Breakpoint.Sm" Loading="_loading" Elevation="0"
               LoadingProgressColor="Color.Primary" RowsPerPage="10" Class="@(_failed ? "d-none" : "")">
         <HeaderContent>@Header</HeaderContent>
         <RowTemplate>@Row(context)</RowTemplate>
@@ -32,7 +37,12 @@
             <div class="state-box"><MudIcon Icon="@Icons.Material.Filled.Inbox" /><MudText>@(string.IsNullOrWhiteSpace(_search) ? T("NoData") : T("NoResults"))</MudText></div>
         </NoRecordsContent>
         <PagerContent>
-            <MudTablePager PageSizeOptions="new[] { 10, 25, 50, 100 }" RowsPerPageString="@T("RowsPerPage")" InfoFormat="@T("PagerInfo")" />
+            <MudHidden Breakpoint="Breakpoint.SmAndDown">
+                <MudTablePager PageSizeOptions="new[] { 10, 25, 50, 100 }" RowsPerPageString="@T("RowsPerPage")" InfoFormat="@T("PagerInfo")" />
+            </MudHidden>
+            <MudHidden Breakpoint="Breakpoint.MdAndUp">
+                <MudTablePager HideRowsPerPage="true" InfoFormat="@T("PagerInfo")" Class="pager-compact" />
+            </MudHidden>
         </PagerContent>
     </MudTable>
 </MudPaper>

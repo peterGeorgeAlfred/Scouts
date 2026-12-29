@@ -33,6 +33,7 @@ After changing client code, restart the client and hard-reload the browser (the 
 6. **No schema changes without a migration plan.** The DB is created with `EnsureCreatedAsync` (no migrations yet), so new columns/tables are NOT added to existing databases. See ROADMAP "Migrations".
 7. Write short comments explaining *why* (rules, traps) at the top of each file/class – this codebase is maintained by different models; comments are the hand-off.
 8. Keep DTO projections in one place (`Mappings.cs` or a static `Map` in the controller). `MemberDto` is only built in `Mappings.Member`.
+9. **Mobile first.** Design for a 390px phone first, then widen. `app.css` base rules = phone, `min-width` queries for 600px/960px. Below 960px there is no drawer: `BottomNav` (4 shortcuts + "More" sheet) replaces it. Use `PageHeader AddText/AddHref|OnAdd` for the create button (becomes a floating button on phones), `BackHref` for back, `cell-title`/`cell-actions`/`cell-block` on `MudTd`, `.form-actions` for Save/Cancel. Menu pages are listed once in `Layout/NavItems.cs`. See `docs/HOW-TO-ADD-A-PAGE.md`.
 
 ## Folder map
 ```
@@ -41,7 +42,7 @@ src/Scouts.Api/Controllers/           one controller per entity: Groups, Sectors
 src/Scouts.Api/Services/              ScopeAccessService (permissions), Mappings (projections + paging), FileStorageService
 src/Scouts.Api/Data/                  AppDbContext (entities + model config), DatabaseSeeder (lookups, roles, protected SuperAdmin)
 src/Scouts.Client/Components/         AppComponentBase, PagedTable<T>, PageHeader, RowActions, PersonCell, TeamSelect, ColorUtil
-src/Scouts.Client/Layout/             MainLayout, EmptyLayout (login), NavMenu, LanguageSwitch, AppTheme
+src/Scouts.Client/Layout/             MainLayout, EmptyLayout (login), NavItems (menu list), NavMenu (desktop), BottomNav (phones), LanguageSwitch, AppTheme
 src/Scouts.Client/Pages/<Entity>/     <Entity>s.razor (list) + <Entity>Edit.razor (page) or <Entity>Dialog.razor (small forms)
 src/Scouts.Client/Resources/          en.json / ar.json (embedded translations)
 src/Scouts.Client/Services/           UiStateService (language/theme), ApiClient, PermissionService, AuthServices, JsonStringLocalizer
@@ -50,4 +51,5 @@ src/Scouts.Client/Services/           UiStateService (language/theme), ApiClient
 ## Before you finish a task
 - `dotnet build Scouts.sln` with 0 errors and no new MUD0002 warnings; `dotnet test`.
 - Both languages: switch language on the page you changed – everything must change instantly, layout must look right in Arabic.
+- Phone width: check the page at ~390px (DevTools device toolbar) – nothing hidden behind the bottom bar, buttons easy to tap.
 - Update the relevant `docs/*.md` if you changed a rule, endpoint or pattern.
