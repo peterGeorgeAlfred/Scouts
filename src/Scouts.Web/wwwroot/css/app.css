@@ -24,6 +24,10 @@ html[lang="ar"] body { line-height:1.7; }
 
 /* Accessibility: visible keyboard focus everywhere */
 :focus-visible { outline:2px solid var(--scout-gold); outline-offset:2px; }
+/* ...except page headings focused BY SCRIPT: FocusOnNavigate (Routes.razor) focuses the first h4 after each navigation so
+   screen readers announce the page; Blazor gives it tabindex=-1. It is no keyboard stop, so no ring (it showed as a
+   yellow box around the title, e.g. "إدارة الكشافة" on the login page, on first load). Keep focus, hide only the ring. */
+:is(h1, h2, h3, h4, h5, h6)[tabindex="-1"]:focus { outline:none; }
 
 /* ---- Page structure ------------------------------------------------------------------------------ */
 /* Bottom padding leaves room for the bottom bar + the floating "add" button so the last card is never covered. */
