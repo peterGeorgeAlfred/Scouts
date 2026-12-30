@@ -1,0 +1,35 @@
+@* App bar: photo (or first letter) + name of the signed-in user, links to the profile page. Name is hidden on phones. *@
+@inject ProfileService Profile
+
+@if (Profile.Current is { } me)
+{
+    var name = N(me.FullNameAr, me.FullNameEn);
+    if (string.IsNullOrWhiteSpace(name)) { name = me.Email ?? ""; }
+    <MudLink Href="profile" Color="Color.Inherit" Underline="Underline.None" Class="user-badge" title="@name" aria-label="@name">
+        @if (!string.IsNullOrWhiteSpace(me.ProfileImageUrl))
+        {
+            <MudAvatar Size="Size.Small"><MudImage Src="@Api.FileUrl(me.ProfileImageUrl)" Alt="@name" ObjectFit="ObjectFit.Cover" /></MudAvatar>
+        }
+        else
+        {
+            <MudAvatar Size="Size.Small" Color="Color.Secondary">@(name.Length == 0 ? "?" : name[..1].ToUpperInvariant())</MudAvatar>
+        }
+        <span class="user-badge-name d-none d-sm-inline">@name</span>
+    </MudLink>
+}
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Profile.Changed += OnProfileChanged;
+        await Profile.RefreshAsync();
+    }
+
+    private void OnProfileChanged() => InvokeAsync(StateHasChanged);
+
+    public override void Dispose()
+    {
+        Profile.Changed -= OnProfileChanged;
+        base.Dispose();
+    }
+}

@@ -1,0 +1,50 @@
+@* Edit a user's MANUAL roles (SuperAdmin / Admin / Member) - PUT api/users/{id}/roles with the full new set.
+   Leader roles are listed read-only: they follow the leader's assignments.
+   SuperAdmin can't be unticked for the protected account or for yourself (the API refuses it too). *@
+<MudDialog>
+    <DialogContent>
+        @foreach (var role in AppRoles.Manual)
+        {
+            <div class="role-option">
+                <MudCheckBox T="bool" Value="@_selected.Contains(role)" ValueChanged="@(v => Toggle(role, v))" Disabled="@IsLocked(role)"
+                             Label="@T($"Role_{role}")" Color="Color.Primary" />
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="role-help">@T($"RoleHelp_{role}")</MudText>
+            </div>
+        }
+        @{ var leaderRoles = User.Roles.Where(r => !AppRoles.Manual.Contains(r)).ToList(); }
+        @if (leaderRoles.Count > 0)
+        {
+            <MudDivider Class="my-3" />
+            <div class="chip-list mb-1">
+                @foreach (var r in leaderRoles) { <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary">@T($"Role_{r}")</MudChip> }
+            </div>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">@T("LeaderRolesAutomatic")</MudText>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()">@T("Cancel")</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save" Disabled="_saving">@T("Save")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Parameter, EditorRequired] public UserDto User { get; set; } = default!;
+    private HashSet<string> _selected = [];
+    private bool _saving;
+
+    protected override void OnInitialized() => _selected = User.Roles.Where(AppRoles.Manual.Contains).ToHashSet();
+
+    private bool IsLocked(string role) => role == AppRoles.SuperAdmin && _selected.Contains(role) && (User.IsProtected || User.IsSelf)
+                                          && User.Roles.Contains(AppRoles.SuperAdmin);
+
+    private void Toggle(string role, bool on) { if (on) _selected.Add(role); else _selected.Remove(role); }
+
+    private async Task Save()
+    {
+        _saving = true;
+        var ok = await SendAsync(() => Api.PutAsync($"api/users/{User.Id}/roles", new UserRolesRequest { Roles = _selected.ToList() }));
+        _saving = false;
+        if (ok) Dialog.Close(DialogResult.Ok(true));
+    }
+}

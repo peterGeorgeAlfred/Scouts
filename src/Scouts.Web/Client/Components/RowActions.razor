@@ -1,0 +1,19 @@
+@* Edit + Delete icon buttons for a table row. A button is hidden when its callback is not set or CanEdit/CanDelete is false. Extra buttons go in ChildContent. *@
+<div class="d-flex gap-1 row-actions">
+    @ChildContent
+    @if (OnEdit.HasDelegate && CanEdit)
+    {
+        <MudTooltip Text="@T("Edit")"><MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="OnEdit" aria-label="@T("Edit")" /></MudTooltip>
+    }
+    @if (OnDelete.HasDelegate && CanDelete)
+    {
+        <MudTooltip Text="@T("Delete")"><MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="OnDelete" aria-label="@T("Delete")" /></MudTooltip>
+    }
+</div>
+@code {
+    [Parameter] public EventCallback OnEdit { get; set; }
+    [Parameter] public EventCallback OnDelete { get; set; }
+    [Parameter] public bool CanEdit { get; set; } = true;
+    [Parameter] public bool CanDelete { get; set; } = true;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

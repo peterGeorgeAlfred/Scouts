@@ -1,0 +1,33 @@
+@* ROOT of the interactive UI (one per circuit = browser tab). Was App.razor in the WASM client.
+   Before the router renders it: stores the browser's IP/device for the action log (CircuitClient, values come from the
+   page request in App.razor) and loads language/theme from localStorage (no English flash for Arabic users). *@
+@inject CircuitClient Client
+
+@if (_ready)
+{
+    <CascadingAuthenticationState>
+        @* NotFoundPage: unknown links inside the app, and full page loads re-executed to /not-found by Program.cs. *@
+        <Router AppAssembly="@typeof(Routes).Assembly" NotFoundPage="typeof(Pages.NotFound)">
+            <Found Context="routeData">
+                <AuthorizeRouteView RouteData="routeData" DefaultLayout="@typeof(MainLayout)">
+                    <NotAuthorized><RedirectToLogin /></NotAuthorized>
+                </AuthorizeRouteView>
+                <FocusOnNavigate RouteData="routeData" Selector="h4" />
+            </Found>
+        </Router>
+    </CascadingAuthenticationState>
+}
+
+@code {
+    [Parameter] public string? ClientIp { get; set; }
+    [Parameter] public string? UserAgent { get; set; }
+    private bool _ready;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Client.Ip = ClientIp;
+        Client.UserAgent = UserAgent;
+        await Ui.InitializeAsync();
+        _ready = true;
+    }
+}

@@ -1,0 +1,56 @@
+@* Create a sign-in account that is NOT a leader or member (e.g. an Admin) - POST api/users.
+   Leaders and members get their accounts from the Leaders / Members pages. Password rules = Identity's (12+ chars,
+   upper, lower, digit, symbol); the API returns the exact rule that failed. *@
+<MudDialog>
+    <DialogContent>
+        <MudGrid>
+            <MudItem xs="12" sm="6"><MudTextField @bind-Value="_r.DisplayName" Label="@T("Name")" Variant="Variant.Outlined" Required="true" RequiredError="@T("Required")" /></MudItem>
+            <MudItem xs="12" sm="6"><MudTextField @bind-Value="_r.Email" Label="@T("Email")" Variant="Variant.Outlined" Required="true" RequiredError="@T("Required")" InputType="InputType.Email" Class="ltr-input" /></MudItem>
+            <MudItem xs="12">
+                <MudTextField @bind-Value="_r.TemporaryPassword" Label="@T("TemporaryPassword")" HelperText="@T("PasswordRules")" Variant="Variant.Outlined" Required="true"
+                              InputType="InputType.Password" UserAttributes="@NewPassword" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudText Typo="Typo.subtitle2" Class="mb-1">@T("Roles")</MudText>
+                @foreach (var role in AppRoles.Manual)
+                {
+                    <div class="role-option">
+                        <MudCheckBox T="bool" Value="@_roles.Contains(role)" ValueChanged="@(v => Toggle(role, v))" Label="@T($"Role_{role}")" Color="Color.Primary" />
+                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="role-help">@T($"RoleHelp_{role}")</MudText>
+                    </div>
+                }
+            </MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()">@T("Cancel")</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save" Disabled="_saving">@T("Save")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    private readonly CreateUserRequest _r = new();
+    private readonly HashSet<string> _roles = [AppRoles.Admin]; // the usual reason to create a plain account
+    private bool _saving;
+    private static readonly Dictionary<string, object?> NewPassword = new() { ["autocomplete"] = "new-password" };
+
+    private void Toggle(string role, bool on) { if (on) _roles.Add(role); else _roles.Remove(role); }
+
+    private async Task Save()
+    {
+        if (!Require((string.IsNullOrWhiteSpace(_r.DisplayName), "Name"), (string.IsNullOrWhiteSpace(_r.Email), "Email"),
+                     (string.IsNullOrWhiteSpace(_r.TemporaryPassword), "TemporaryPassword"))) return;
+        if (_r.TemporaryPassword.Length < 12) { Snackbar.Add(T("PasswordTooShort"), Severity.Warning); return; }
+        _r.Roles = _roles.ToList();
+        _saving = true;
+        try
+        {
+            using var response = await Api.PostAsync("api/users", _r);
+            if (response.IsSuccessStatusCode) { Snackbar.Add(T("Saved"), Severity.Success); Dialog.Close(DialogResult.Ok(true)); return; }
+            Snackbar.Add(response.StatusCode == System.Net.HttpStatusCode.Conflict ? T("EmailTaken") : await ApiErrors.ReadAsync(response), Severity.Error);
+        }
+        catch (Exception ex) { Snackbar.Add(ErrorText(ex), Severity.Error); }
+        finally { _saving = false; }
+    }
+}

@@ -13,3 +13,5 @@
 # Runtime uploads (keep the folder only)
 src/Scouts.Api/wwwroot/uploads/*
 !src/Scouts.Api/wwwroot/uploads/.gitkeep
+src/Scouts.Web/wwwroot/uploads/*
+!src/Scouts.Web/wwwroot/uploads/.gitkeep

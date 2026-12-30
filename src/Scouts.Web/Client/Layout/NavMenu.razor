@@ -1,0 +1,12 @@
+@* Desktop side drawer menu (960px and wider). Phones use BottomNav instead.
+   Items come from NavItems (shared with BottomNav), shown by PERMISSIONS (scope), not roles. *@
+<div class="brand-panel">
+    <img src="icons/icon-192.png" alt="" class="brand-logo" />
+    <MudText Typo="Typo.subtitle1" Align="Align.Center" Class="brand-name">@T("AppName")</MudText>
+</div>
+<MudNavMenu Class="nav-menu">
+    @foreach (var item in NavItems.For(Perms))
+    {
+        <MudNavLink Href="@item.Href" Icon="@item.Icon">@T(item.TextKey)</MudNavLink>
+    }
+</MudNavMenu>

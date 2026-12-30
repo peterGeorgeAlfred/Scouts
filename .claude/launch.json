@@ -14,6 +14,13 @@
       "runtimeArgs": ["run", "--project", "src/Scouts.Client", "--launch-profile", "https"],
       "port": 7082,
       "url": "https://localhost:7082"
+    },
+    {
+      "name": "web",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "src/Scouts.Web", "--launch-profile", "https"],
+      "port": 7083,
+      "url": "https://localhost:7083"
     }
   ]
 }

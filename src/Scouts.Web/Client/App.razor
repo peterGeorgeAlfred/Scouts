@@ -1,0 +1,60 @@
+@* HOST PAGE (replaces the old wwwroot/index.html). Rendered once per page request as plain HTML (static SSR), so it must
+   NOT use AppComponentBase or any circuit service. Everything inside <Routes> runs interactively on the server.
+   Prerender is OFF on purpose: pages read tokens/language from localStorage via JS before their first render. *@
+@inherits ComponentBase
+@using Microsoft.AspNetCore.Http
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#176B3A" />
+    <meta name="description" content="Bilingual scout group management, attendance, meetings, and promotions." />
+    <base href="/" />
+    <link rel="stylesheet" href="_content/MudBlazor/MudBlazor.min.css" />
+    <link rel="stylesheet" href="@Assets["css/app.css"]" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="192x192" href="icons/icon-192.png" />
+    <ImportMap />
+    <HeadOutlet @rendermode="RenderMode" />
+</head>
+<body>
+    @* Shown until the circuit has loaded language/theme (removed by scouts.applyDocument). *@
+    <div id="app-boot" class="app-loading"><img src="icons/icon-192.png" alt="" /><div class="loader"></div></div>
+    <Routes @rendermode="RenderMode" ClientIp="@HttpContext?.Connection.RemoteIpAddress?.ToString()" UserAgent="@HttpContext?.Request.Headers.UserAgent.ToString()" />
+    <!-- LAST RESORT only: Blazor shows this when an error escapes every ErrorBoundary (e.g. inside a layout) or the circuit
+         fails. Normal page errors show the friendly ErrorView instead. Both languages are here; app.css shows the one
+         matching <html lang> (set by UiStateService), because translations may not be available at this point. -->
+    <div id="blazor-error-ui" role="alert">
+        <span data-lang="en">Something went wrong. Please reload the page.</span>
+        <span data-lang="ar">حدث خطأ غير متوقع. يرجى إعادة تحميل الصفحة.</span>
+        <a href="." class="reload"><span data-lang="en">Reload</span><span data-lang="ar">إعادة التحميل</span></a>
+        <span class="dismiss" role="button" aria-label="Close">×</span>
+    </div>
+    <script>
+        window.scouts = {
+            get: key => localStorage.getItem(key),
+            set: (key, value) => localStorage.setItem(key, value),
+            remove: key => localStorage.removeItem(key),
+            isOnline: () => navigator.onLine, // ServerStatus: "no internet" vs "server down"
+            applyDocument: (language, dark) => {
+                document.documentElement.lang = language;
+                document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+                document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+                document.getElementById('app-boot')?.remove();
+            }
+        };
+        // The old WASM build registered a caching service worker; wwwroot/service-worker.js now removes it.
+        navigator.serviceWorker?.getRegistrations().then(rs => rs.forEach(r => r.unregister()));
+    </script>
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+    <script src="_content/MudBlazor/MudBlazor.min.js"></script>
+</body>
+</html>
+
+@code {
+    // One place for the render mode of the whole UI.
+    private static readonly IComponentRenderMode RenderMode = new InteractiveServerRenderMode(prerender: false);
+
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+}

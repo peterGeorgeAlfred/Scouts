@@ -1,0 +1,10 @@
+@page "/"
+@attribute [Authorize]
+@* Landing: leaders -> dashboard, members -> profile. *@
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        await Perms.EnsureLoadedAsync();
+        Nav.NavigateTo(Perms.IsAnyLeader ? "/dashboard" : "/profile", true);
+    }
+}

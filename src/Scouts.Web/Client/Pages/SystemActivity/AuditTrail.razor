@@ -1,0 +1,114 @@
+@page "/audit"
+@attribute [Authorize]
+@using Scouts.Web.Client.Pages.SystemActivity
+@* AUDIT TRAIL - SUPERADMIN ONLY (P.CanManageUsers; API: policy SuperAdminOnly).
+   Every data change (written by AppDbContext on save): when, who ("System" = startup/background), Created/Updated/Deleted,
+   which record, and field-by-field old -> new values (secrets like password hashes are never stored).
+   - Filters: record type, action, date range, search (user / record name / id). ?traceId= = changes of one request.
+   - Details dialog shows all fields; "View the request" opens the action log row of that request. Read-only.
+   Field names are the technical property names (e.g. FullNameAr) on purpose: exact and identical in both languages. *@
+
+@if (!P.CanManageUsers)
+{
+    <PageHeader Title="@T("AuditTrail")" />
+    <MudAlert Severity="Severity.Warning">@T("Forbidden")</MudAlert>
+}
+else
+{
+    <PageHeader Title="@T("AuditTrail")" Subtitle="@T("AuditTrailSubtitle")">
+        @if (TraceId is not null)
+        {
+            <MudChip T="string" Color="Color.Info" OnClose="ClearTrace" CloseIcon="@Icons.Material.Filled.Close">@T("OneRequestFilter")</MudChip>
+        }
+    </PageHeader>
+
+    <PagedTable @ref="_table" TItem="AuditEntryDto" Load="@(q => Api.PagedAsync<AuditEntryDto>("api/audit", q, ("entityType", _type), ("action", _action), ("from", ActivityText.UtcStart(_from)), ("to", ActivityText.UtcStart(_to, endOfDay: true)), ("traceId", TraceId)))">
+        <Filters>
+            <MudSelect T="string" Value="_type" ValueChanged="TypeChanged" Label="@T("Entity")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense">
+                @foreach (var t in _types) { <MudSelectItem T="string" Value="@t">@ActivityText.Entity(T, t)</MudSelectItem> }
+            </MudSelect>
+            <MudSelect T="string" Value="_action" ValueChanged="ActionChanged" Label="@T("AuditActionLabel")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense">
+                @foreach (var a in new[] { "Created", "Updated", "Deleted" }) { <MudSelectItem T="string" Value="@a">@T($"AuditAction_{a}")</MudSelectItem> }
+            </MudSelect>
+            <MudDatePicker Date="_from" DateChanged="FromChanged" Label="@T("FromDate")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudDatePicker Date="_to" DateChanged="ToChanged" Label="@T("ToDate")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" />
+        </Filters>
+        <Header>
+            <MudTh>@T("When")</MudTh>
+            <MudTh>@T("User")</MudTh>
+            <MudTh>@T("AuditActionLabel")</MudTh>
+            <MudTh>@T("Entity")</MudTh>
+            <MudTh>@T("Changes")</MudTh>
+            <MudTh></MudTh>
+        </Header>
+        <Row>
+            <MudTd DataLabel="@T("When")" Class="cell-title">@ActivityText.Local(context.UtcTime)</MudTd>
+            <MudTd DataLabel="@T("User")">
+                @if (context.UserEmail is null) { <span class="muted">@T("System")</span> }
+                else { <span dir="ltr">@context.UserEmail</span> }
+            </MudTd>
+            <MudTd DataLabel="@T("AuditActionLabel")">
+                <MudChip T="string" Size="Size.Small" Color="@ActivityText.AuditColor(context.Action)">@T($"AuditAction_{context.Action}")</MudChip>
+            </MudTd>
+            @* cell-block: on phone cards the label sits above, so long Arabic names and ids wrap as one text, not as squeezed columns. *@
+            <MudTd DataLabel="@T("Entity")" Class="cell-block">
+                <div class="audit-summary">
+                    @ActivityText.Entity(T, context.EntityType)@if (Label(context) is { } label) { <text> · <bdi>@label</bdi></text> }
+                    <div class="muted activity-path" dir="ltr">#@context.EntityId</div>
+                </div>
+            </MudTd>
+            <MudTd DataLabel="@T("Changes")" Class="cell-block">
+                <div class="audit-summary">
+                    @foreach (var c in context.Changes.Take(3))
+                    {
+                        <div><b dir="ltr">@c.Field</b>: <bdi>@Short(c.Old)</bdi> @Arrow <bdi>@Short(c.New)</bdi></div>
+                    }
+                    @if (context.Changes.Count > 3) { <div class="muted">@T("MoreChanges", context.Changes.Count - 3)</div> }
+                </div>
+            </MudTd>
+            <MudTd Class="cell-actions">
+                <div class="d-flex gap-1 row-actions">
+                    @if (context.TraceId is not null)
+                    {
+                        <MudTooltip Text="@T("ViewRequest")">
+                            <MudIconButton Icon="@Icons.Material.Filled.ReceiptLong" Size="Size.Small" Href="@($"activity?traceId={Uri.EscapeDataString(context.TraceId)}")" aria-label="@T("ViewRequest")" />
+                        </MudTooltip>
+                    }
+                    <MudTooltip Text="@T("ViewDetails")">
+                        <MudIconButton Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" OnClick="() => Details(context)" aria-label="@T("ViewDetails")" />
+                    </MudTooltip>
+                </div>
+            </MudTd>
+        </Row>
+    </PagedTable>
+}
+
+@code {
+    [SupplyParameterFromQuery] public string? TraceId { get; set; }
+    private PagedTable<AuditEntryDto>? _table;
+    private IReadOnlyList<string> _types = [];
+    private string? _type, _action;
+    private DateTime? _from, _to;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (P.CanManageUsers) _types = await ApiErrors.TryLoadAsync(() => Api.GetAsync<List<string>>("api/audit/entity-types")) ?? [];
+    }
+
+    private string? Label(AuditEntryDto x) => x.LabelAr is null && x.LabelEn is null ? null : N(x.LabelAr, x.LabelEn);
+    private static string Short(string? v) => v is null ? "—" : v.Length > 40 ? v[..40] + "…" : v;
+    private string Arrow => Ui.IsRtl ? "←" : "→"; // "old → new" reads right-to-left in Arabic
+
+    private Task Reload() => _table!.ReloadAsync();
+    private async Task TypeChanged(string? v) { _type = v; await Reload(); }
+    private async Task ActionChanged(string? v) { _action = v; await Reload(); }
+    private async Task FromChanged(DateTime? v) { _from = v; await Reload(); }
+    private async Task ToChanged(DateTime? v) { _to = v; await Reload(); }
+    private async Task ClearTrace() { TraceId = null; Nav.NavigateTo("audit", replace: true); await Reload(); }
+
+    private async Task Details(AuditEntryDto row)
+    {
+        var parameters = new DialogParameters<AuditDetailsDialog> { { x => x.Row, row } };
+        await Dialogs.ShowAsync<AuditDetailsDialog>($"{T($"AuditAction_{row.Action}")} – {ActivityText.Entity(T, row.EntityType)}", parameters);
+    }
+}

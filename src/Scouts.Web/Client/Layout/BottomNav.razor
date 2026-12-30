@@ -1,0 +1,94 @@
+@* PHONE navigation, mobile first, made for one-hand use. Hidden from 960px up (d-md-none), where the side drawer is used.
+   - Bottom bar: the NavItems marked InBottomBar (max 4) + "More".
+   - "More" opens a bottom sheet with every other page + theme, language and sign out.
+     These three are hidden in the app bar on phones (MainLayout), so the sheet is their only place there.
+   Rendered by MainLayout only after permissions load: this component has no parameters, so it would not re-render on its own.
+   The sheet closes on navigation (LocationChanged), backdrop tap and Escape. *@
+@inject AuthService Auth
+
+<nav class="bottom-nav d-md-none" aria-label="@T("OpenMenu")">
+    @foreach (var item in Items.Where(i => i.InBottomBar))
+    {
+        <NavLink class="bottom-nav-item" href="@item.Href" ActiveClass="active">
+            <MudIcon Icon="@item.Icon" />
+            <span>@T(item.TextKey)</span>
+        </NavLink>
+    }
+    <button type="button" class="bottom-nav-item @(_open ? "active" : "")" @onclick="Toggle" aria-expanded="@(_open ? "true" : "false")" aria-haspopup="dialog">
+        <MudIcon Icon="@Icons.Material.Filled.Apps" />
+        <span>@T("More")</span>
+    </button>
+</nav>
+
+@if (_open)
+{
+    <div class="sheet-backdrop d-md-none" @onclick="Close"></div>
+    <div class="more-sheet d-md-none" role="dialog" aria-modal="true" aria-label="@T("More")" tabindex="-1" @ref="_sheet" @onkeydown="OnKeyDown">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        @{ var others = Items.Where(i => !i.InBottomBar).ToList(); }
+        @if (others.Count > 0)
+        {
+            <div class="more-grid">
+                @foreach (var item in others)
+                {
+                    <NavLink class="more-tile" href="@item.Href" ActiveClass="active">
+                        <MudIcon Icon="@item.Icon" />
+                        <span>@T(item.TextKey)</span>
+                    </NavLink>
+                }
+            </div>
+        }
+        <div class="more-settings">
+            <button type="button" class="more-row" @onclick="Ui.ToggleThemeAsync">
+                <MudIcon Icon="@(Ui.IsDark ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)" />
+                <span>@T("ToggleTheme")</span>
+            </button>
+            <div class="more-row">
+                <MudIcon Icon="@Icons.Material.Filled.Language" />
+                <span>@T("Language")</span>
+                <div class="segmented" role="group" aria-label="@T("Language")">
+                    <button type="button" class="@(Ui.Language == "en" ? "active" : "")" aria-pressed="@(Ui.Language == "en" ? "true" : "false")" @onclick="@(() => Ui.SetLanguageAsync("en"))">English</button>
+                    <button type="button" class="@(Ui.Language == "ar" ? "active" : "")" aria-pressed="@(Ui.Language == "ar" ? "true" : "false")" @onclick="@(() => Ui.SetLanguageAsync("ar"))">العربية</button>
+                </div>
+            </div>
+            <button type="button" class="more-row danger" @onclick="Logout">
+                <MudIcon Icon="@Icons.Material.Filled.Logout" />
+                <span>@T("SignOut")</span>
+            </button>
+        </div>
+    </div>
+}
+
+@code {
+    private bool _open, _focusSheet;
+    private ElementReference _sheet;
+
+    private IReadOnlyList<NavItem> Items => NavItems.For(Perms);
+
+    protected override void OnInitialized() => Nav.LocationChanged += OnLocationChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Move focus into the sheet so Escape works and screen readers start there.
+        if (_focusSheet) { _focusSheet = false; await _sheet.FocusAsync(); }
+    }
+
+    private void Toggle() { _open = !_open; _focusSheet = _open; }
+    private void Close() => _open = false;
+    private void OnKeyDown(KeyboardEventArgs e) { if (e.Key == "Escape") Close(); }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        if (!_open) return;
+        _open = false;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private async Task Logout() { await Auth.LogoutAsync(); Nav.NavigateTo("login", true); }
+
+    public override void Dispose()
+    {
+        Nav.LocationChanged -= OnLocationChanged;
+        base.Dispose();
+    }
+}

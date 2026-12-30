@@ -1,0 +1,292 @@
+/* =====================================================================================================
+   Scouts app styles - MOBILE FIRST.
+   Base rules are for phones. Wider screens are added with min-width queries:
+     600px  (MudBlazor "sm")  tablets in portrait
+     960px  (MudBlazor "md")  desktop: side drawer, header buttons, real tables
+   Two exceptions use max-width ON PURPOSE because MudBlazor's own behaviour is max-width based:
+     - table "card" mode (MudTable Breakpoint="Sm" stacks rows below 960px)
+     - dialogs as bottom sheets (phones only, below 600px)
+   RTL: always logical properties (margin-inline-start, inset-inline-end, text-align:start), never left/right.
+   ===================================================================================================== */
+
+:root {
+    --scout-green:#176B3A; --scout-gold:#D8A31A; --scout-green-soft:#e8f3ec;
+    --bottom-nav-h:64px;                                  /* phone bottom bar (BottomNav.razor) */
+    --safe-b:env(safe-area-inset-bottom, 0px);            /* iPhone home indicator */
+    --touch:44px;                                         /* minimum tap target */
+}
+html, body, #app { min-height:100%; margin:0; font-family:Inter,"Segoe UI",Tahoma,Arial,sans-serif; }
+html[dir="rtl"] body, html[dir="rtl"] { font-family:"Segoe UI",Tahoma,Arial,sans-serif; }
+body { background:#f6f8f6; -webkit-tap-highlight-color:transparent; }
+html[data-theme="dark"] body { background:#101613; }
+/* Arabic text renders a bit small at the same size; give it more line height. */
+html[lang="ar"] body { line-height:1.7; }
+
+/* Accessibility: visible keyboard focus everywhere */
+:focus-visible { outline:2px solid var(--scout-gold); outline-offset:2px; }
+
+/* ---- Page structure ------------------------------------------------------------------------------ */
+/* Bottom padding leaves room for the bottom bar + the floating "add" button so the last card is never covered. */
+.app-content { min-height:calc(100vh - 120px); padding:12px 12px calc(var(--bottom-nav-h) + var(--safe-b) + 88px); }
+.appbar-logo { width:28px; height:28px; border-radius:8px; }
+
+/* PageHeader.razor: title (+ back arrow) on top, extra buttons wrap below on phones. */
+.page-heading { display:flex; flex-direction:column; align-items:stretch; gap:.5rem; margin-bottom:1rem; }
+.page-title { display:flex; align-items:center; gap:.25rem; min-width:0; }
+.page-title-text { min-width:0; }
+.page-title-h.mud-typography-h4 { font-size:1.5rem; line-height:1.3; overflow-wrap:anywhere; }
+.page-subtitle { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.page-back { margin-inline-start:-8px; }
+.page-actions { display:flex; flex-wrap:wrap; gap:.5rem; }
+.page-actions > .mud-button-root { flex:1 1 auto; min-height:var(--touch); }
+
+/* Floating "add" button (PageHeader AddText): phones only, above the bottom bar, thumb side. */
+.mobile-fab { position:fixed !important; inset-inline-end:16px; bottom:calc(var(--bottom-nav-h) + var(--safe-b) + 16px); z-index:1140; }
+
+.section-card { border-radius:14px; }
+.toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem; justify-content:space-between; margin-bottom:1rem; }
+.toolbar .mud-input-control { margin-top:0; }
+/* Search full width; filters two per row on phones.
+   MudSelect puts its Class on an INNER element, not on its outer .mud-select box (the flex item), so a filter's
+   width is set on ".toolbar > .mud-select". .filter-select stays for other inputs. */
+.search-box { flex:1 1 100%; }
+.toolbar > .mud-select, .filter-select { flex:1 1 calc(50% - .4rem); min-width:140px; }
+
+/* Sticky save bar for forms and long lists (Edit pages, Attendance, Promotions).
+   Sits just above the bottom bar on phones; the primary button fills the row for an easy thumb tap. */
+.form-actions { position:sticky; bottom:calc(var(--bottom-nav-h) + var(--safe-b)); z-index:5; display:flex; flex-wrap:wrap; align-items:center; gap:.5rem;
+                margin:1rem -16px -16px; padding:10px 16px; background:var(--mud-palette-surface); border-top:1px solid var(--mud-palette-lines-default);
+                border-radius:0 0 14px 14px; }
+.form-actions > .mud-button-root { min-height:var(--touch); flex:1 1 auto; }
+.form-actions > .mud-button-filled { flex:2 1 auto; }
+.form-actions .grow { flex:1 1 auto; }     /* takes the free space (e.g. "Select all") */
+.form-actions .full { flex:1 1 100%; }     /* own row (e.g. a confirm question) */
+
+/* ---- Phone bottom bar + "More" sheet (BottomNav.razor) ------------------------------------------ */
+.bottom-nav { position:fixed; inset-inline:0; bottom:0; z-index:1150; display:flex; height:calc(var(--bottom-nav-h) + var(--safe-b)); padding-bottom:var(--safe-b);
+              background:var(--mud-palette-surface); border-top:1px solid var(--mud-palette-lines-default); box-shadow:0 -2px 12px rgba(0,0,0,.08); }
+.bottom-nav-item { flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+                   border:0; background:none; font:inherit; font-size:.72rem; line-height:1.2; color:var(--mud-palette-text-secondary); text-decoration:none; cursor:pointer; }
+.bottom-nav-item span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding-inline:2px; }
+.bottom-nav-item .mud-icon-root { width:44px; height:28px; padding:2px 10px; border-radius:14px; box-sizing:border-box; transition:background-color .15s; }
+.bottom-nav-item.active { color:var(--mud-palette-primary); font-weight:600; }
+.bottom-nav-item.active .mud-icon-root { background:var(--scout-green-soft); }
+html[data-theme="dark"] .bottom-nav-item.active .mud-icon-root { background:rgba(98,200,135,.18); }
+
+.sheet-backdrop { position:fixed; inset:0; z-index:1350; background:rgba(0,0,0,.4); animation:fade-in .15s ease-out both; }
+.more-sheet { position:fixed; inset-inline:0; bottom:0; z-index:1360; max-height:85dvh; overflow-y:auto; outline:none;
+              padding:8px 16px calc(16px + var(--safe-b)); background:var(--mud-palette-surface); color:var(--mud-palette-text-primary);
+              border-radius:20px 20px 0 0; box-shadow:0 -8px 30px rgba(0,0,0,.25); animation:sheet-up .2s ease-out both; }
+.sheet-handle { width:40px; height:4px; border-radius:2px; margin:0 auto 12px; background:var(--mud-palette-lines-default); }
+.more-grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:12px; }
+.more-tile { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:84px; padding:8px 4px; border-radius:14px;
+             background:var(--mud-palette-background-gray); color:inherit; text-decoration:none; font-size:.8rem; text-align:center; }
+.more-tile.active { color:var(--mud-palette-primary); font-weight:600; outline:2px solid var(--mud-palette-primary); outline-offset:-2px; }
+.more-settings { display:flex; flex-direction:column; border-top:1px solid var(--mud-palette-lines-default); padding-top:8px; }
+.more-row { display:flex; align-items:center; gap:12px; min-height:52px; padding:0 4px; border:0; background:none; color:inherit; font:inherit; text-align:start; cursor:pointer; }
+.more-row > span { flex:1 1 auto; }
+.more-row.danger { color:var(--mud-palette-error); }
+.segmented { display:inline-flex; border:1px solid var(--mud-palette-lines-default); border-radius:10px; overflow:hidden; }
+.segmented button { min-height:36px; padding:0 12px; border:0; background:none; color:inherit; font:inherit; font-size:.85rem; cursor:pointer; }
+.segmented button.active { background:var(--mud-palette-primary); color:var(--mud-palette-primary-text); }
+/* Keep the page still while the sheet is open. */
+body:has(.more-sheet) { overflow:hidden; }
+
+/* While typing on a phone the keyboard needs the room: hide the bottom bar and drop the save bar to the edge. */
+body:has(input:not([type="checkbox"]):not([type="radio"]):focus, textarea:focus) .bottom-nav,
+body:has(input:not([type="checkbox"]):not([type="radio"]):focus, textarea:focus) .mobile-fab { display:none !important; }
+body:has(input:not([type="checkbox"]):not([type="radio"]):focus, textarea:focus) .form-actions { bottom:0; }
+
+@keyframes sheet-up { from { transform:translateY(100%); } to { transform:none; } }
+@keyframes fade-in { from { opacity:0; } to { opacity:1; } }
+
+/* ---- Dashboard stat tiles (2 per row on phones) ------------------------------------------------- */
+.stat-card { display:flex; flex-direction:column; align-items:flex-start; gap:.35rem; border:1px solid rgba(127,127,127,.12); border-radius:14px!important; }
+.stat-card .mud-typography-h4 { font-size:1.4rem; overflow-wrap:anywhere; }
+
+/* ---- Teams / budgets ---------------------------------------------------------------------------- */
+.team-dot { width:10px; height:10px; display:inline-block; border-radius:50%; margin-inline-end:8px; flex-shrink:0; }
+.team-line,.budget-row,.upload-row { display:flex; align-items:center; gap:.65rem; padding:.55rem 0; flex-wrap:wrap; }
+.team-line+.team-line,.budget-row+.budget-row { border-top:1px solid rgba(127,127,127,.14); }
+.budget-row { justify-content:space-between; }
+
+/* ---- Brand -------------------------------------------------------------------------------------- */
+.brand-panel { padding:1.25rem; display:grid; justify-items:center; gap:.5rem; }
+.brand-logo { width:72px; height:72px; border-radius:18px; box-shadow:0 8px 25px rgba(23,107,58,.25); }
+.login-logo { width:80px; height:80px; border-radius:22px; }
+
+/* ---- Auth (login) ------------------------------------------------------------------------------- */
+.auth-shell { position:relative; min-height:100vh; min-height:100dvh; display:grid; place-items:center; padding:1rem;
+              background:radial-gradient(circle at top right,#dff2e5,transparent 38%),linear-gradient(135deg,#f8fbf8,#eef4ef); }
+html[data-theme="dark"] .auth-shell { background:radial-gradient(circle at top right,#16301f,transparent 38%),linear-gradient(135deg,#101613,#14201a); }
+.auth-lang { position:absolute; top:.5rem; inset-inline-end:.5rem; color:var(--scout-green); }
+.login-card { width:min(440px,100%); border-radius:24px!important; padding:1.5rem!important; }
+.login-card .mud-button-root { min-height:48px; }
+
+/* ---- People ------------------------------------------------------------------------------------- */
+.person-cell { display:flex; align-items:center; gap:.75rem; min-width:0; }
+.person-cell > span, .person-cell > div { min-width:0; overflow-wrap:anywhere; }
+.chip-list { display:flex; flex-wrap:wrap; gap:.45rem; }
+.sector-card,.leader-card { height:100%; border-radius:14px!important; }
+.muted { opacity:.7; }
+
+/* Signed-in user in the app bar (UserBadge.razor); the name is hidden on phones. */
+.user-badge { display:inline-flex; align-items:center; gap:.5rem; margin-inline:.5rem; min-width:0; min-height:var(--touch); }
+.user-badge-name { max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* ---- Upload buttons (labels styled as buttons) -------------------------------------------------- */
+.upload-button { position:relative; display:inline-flex; align-items:center; justify-content:center; gap:.35rem; min-height:var(--touch); padding:.4rem .9rem;
+                 border:1px solid var(--scout-green); color:var(--scout-green); border-radius:10px; cursor:pointer; font-size:.875rem; flex:1 1 auto; }
+html[data-theme="dark"] .upload-button { color:#62C887; border-color:#62C887; }
+.upload-button:hover { background:var(--scout-green-soft); }
+.upload-button input { position:absolute; inset:0; opacity:0; width:100%; cursor:pointer; }
+
+/* ---- Row action buttons + icon-only file upload (44px tap targets on phones) -------------------- */
+.row-actions { justify-content:flex-end; flex-wrap:nowrap; }
+.row-actions .mud-icon-button { padding:10px; }
+.upload-icon { position:relative; display:inline-flex; align-items:center; justify-content:center; width:var(--touch); height:var(--touch); border-radius:50%; cursor:pointer; color:var(--scout-green); }
+.upload-icon:hover { background:var(--scout-green-soft); }
+.upload-icon input { position:absolute; inset:0; opacity:0; cursor:pointer; }
+html[data-theme="dark"] .upload-icon { color:#62C887; }
+
+/* ---- Attendance and promotions ------------------------------------------------------------------ */
+.present { color:#2e7d32; font-weight:700; }
+.absent { color:#c62828; font-weight:700; }
+/* Attendance status buttons: full width, big enough for a thumb. */
+.attendance-toggle { width:100%; grid-auto-columns:1fr; }
+.attendance-toggle .mud-toggle-item { min-height:40px; }
+
+/* ---- Empty, error and loading states ------------------------------------------------------------ */
+.state-box { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.75rem; padding:2.5rem 1rem; text-align:center; opacity:.85; }
+.state-box .mud-icon-root { font-size:2.5rem; opacity:.6; }
+.app-loading { min-height:100vh; display:grid; place-content:center; justify-items:center; gap:1rem; }
+.app-loading img { width:96px; border-radius:24px; }
+.loader { width:42px; height:42px; border:4px solid #c9dfcf; border-top-color:var(--scout-green); border-radius:50%; animation:spin 1s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+    .loader { animation-duration:3s; }
+    .more-sheet, .sheet-backdrop, .mud-dialog { animation:none !important; }
+}
+
+/* ---- Unhandled error banner --------------------------------------------------------------------- */
+#blazor-error-ui { display:none; position:fixed; bottom:0; inset-inline:0; background:#fff3cd; color:#3b2f00; padding:.8rem 1.2rem calc(.8rem + var(--safe-b)); z-index:10000; align-items:center; gap:1rem; }
+#blazor-error-ui .reload { color:#176B3A; font-weight:600; margin-inline-start:.5rem; }
+#blazor-error-ui .dismiss { cursor:pointer; margin-inline-start:auto; font-size:1.2rem; }
+
+/* ---- Inputs ------------------------------------------------------------------------------------- */
+/* Phone numbers, emails, IDs are always typed left-to-right, but stay aligned with the form in Arabic. */
+.ltr-input input { direction:ltr; }
+[dir="rtl"] .ltr-input input { text-align:right; }
+/* MudBlazor gives inputs line-height 1.1876em and labels 1.15rem + overflow:hidden: tall Arabic letters and dots get cut off.
+   The label margin offsets its taller line so it stays on the field border. */
+html[lang="ar"] .mud-input { line-height:1.6em; }
+html[lang="ar"] .mud-input-control > .mud-input-control-input-container > .mud-input-label.mud-input-label-inputcontrol { line-height:1.6rem; margin-top:-.225rem; }
+
+/* ---- Tables ------------------------------------------------------------------------------------- */
+[dir="rtl"] .mud-table-cell { text-align:start; }
+
+/* Phones/tablets (< 960px, MudBlazor's Sm table breakpoint): every row is a CARD.
+   Pages mark cells: .cell-title (first line, no label), .cell-actions (buttons, bottom, no label), .cell-block (label above value). */
+@media (max-width:960px) {
+    .list-card.section-card { padding:0 !important; background:transparent; box-shadow:none; }
+    .mud-sm-table, .mud-sm-table .mud-table-container { background:transparent !important; box-shadow:none; }
+    .mud-sm-table .mud-table-root, .mud-sm-table .mud-table-body { display:block; }
+    .mud-sm-table .mud-table-body { border-top:0 !important; }
+    .mud-sm-table .mud-table-body > .mud-table-row { position:relative; display:block; margin-bottom:10px; overflow:hidden; border-radius:14px;
+                                                     background:var(--mud-palette-surface); border:1px solid var(--mud-palette-lines-default); }
+    .mud-sm-table .mud-table-row .mud-table-cell:last-child { border-bottom:0; }
+    .mud-sm-table .mud-table-cell { gap:12px; min-height:36px; padding:6px 14px; overflow-wrap:anywhere; }
+    .mud-sm-table .mud-table-cell::before { flex-shrink:0; color:var(--mud-palette-text-secondary); font-weight:500; }
+    .mud-sm-table .mud-table-cell:not([data-label])::before, .mud-sm-table .mud-table-cell[data-label=""]::before { content:none; }
+    .mud-sm-table .mud-table-cell.cell-title { justify-content:flex-start; padding-top:12px; font-size:1rem; font-weight:600; }
+    .mud-sm-table .mud-table-cell.cell-title::before,
+    .mud-sm-table .mud-table-cell.cell-actions::before { content:none; }
+    .mud-sm-table .mud-table-cell.cell-actions { justify-content:flex-end; margin-top:4px; padding:2px 6px; border-top:1px solid var(--mud-palette-table-lines); }
+    .mud-sm-table .mud-table-cell.cell-block { flex-direction:column; align-items:stretch; gap:4px; }
+    .mud-sm-table .mud-table-cell.cell-select { position:absolute; top:4px; inset-inline-end:4px; z-index:1; min-height:0; padding:0; }
+    .mud-sm-table .mud-table-cell.cell-select + .mud-table-cell.cell-title { padding-inline-end:56px; }
+    .mud-sm-table .mud-table-pagination { background:transparent; }
+    .pager-compact .mud-table-pagination-toolbar { justify-content:center; flex-wrap:wrap; }
+}
+
+/* ---- Dialogs: bottom sheets on phones (< 600px), buttons full width at the bottom (thumb reach) -- */
+@media (max-width:599.98px) {
+    .mud-dialog-container { align-items:flex-end !important; justify-content:stretch !important; padding:0 !important; }
+    .mud-dialog-container .mud-dialog { width:100% !important; max-width:100% !important; margin:0 !important; max-height:92dvh;
+                                        border-radius:20px 20px 0 0 !important; padding-bottom:var(--safe-b); animation:sheet-up .2s ease-out both; }
+    .mud-dialog .mud-dialog-content { padding:8px 16px; }
+    .mud-dialog .mud-dialog-actions { padding:12px 16px; border-top:1px solid var(--mud-palette-lines-default); }
+    .mud-dialog .mud-dialog-actions > .mud-button-root { flex:1 1 0; min-height:var(--touch); }
+}
+
+/* =====================================================================================================
+   Tablets and up (>= 600px)
+   ===================================================================================================== */
+@media (min-width:600px) {
+    .app-content { padding:16px 24px calc(var(--bottom-nav-h) + var(--safe-b) + 88px); }
+    .page-heading { flex-direction:row; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:1.5rem; }
+    .page-actions > .mud-button-root { flex:0 0 auto; }
+    .search-box { flex:1 1 240px; max-width:360px; }
+    .toolbar > .mud-select, .filter-select { flex:0 1 240px; min-width:180px; }
+    .stat-card { flex-direction:row; align-items:center; gap:1rem; min-height:106px; }
+    .stat-card .mud-typography-h4 { font-size:2.125rem; }
+    .login-card { padding:2rem!important; }
+    .login-logo { width:96px; height:96px; border-radius:24px; }
+    .auth-lang { top:1rem; inset-inline-end:1rem; }
+    .upload-button { flex:0 0 auto; }
+    .form-actions > .mud-button-root, .form-actions > .mud-button-filled { flex:0 0 auto; }
+}
+
+/* =====================================================================================================
+   Desktop (>= 960px): side drawer, no bottom bar, no floating button
+   ===================================================================================================== */
+@media (min-width:960px) {
+    .app-content { padding:24px; }
+    .page-title-h.mud-typography-h4 { font-size:2.125rem; }
+    .form-actions { bottom:0; }
+    .row-actions .mud-icon-button { padding:5px; }
+    .upload-icon { width:30px; height:30px; }
+    .attendance-toggle { width:auto; }
+    .attendance-toggle .mud-toggle-item { min-height:0; }
+}
+
+/* LeaderEdit "Assign" button: full width on phones (thumb), natural width from 600px. */
+.assign-button { width:100%; min-height:var(--touch); }
+@media (min-width:600px) { .assign-button { width:auto; } }
+
+/* ---- Error handling ------------------------------------------------------------------------------ */
+/* Connection banner (ServerStatusBanner.razor). Sticky so it stays visible while scrolling: under the dense app bar
+   (48px) in MainLayout, at the very top on the login page (EmptyLayout). Wraps on phones; Retry keeps a 44px target. */
+.server-banner { position:sticky; top:0; z-index:1100; display:flex; flex-wrap:wrap; align-items:center; gap:.5rem;
+                 padding:8px 12px; background:#fff4e5; color:#663c00; border-bottom:1px solid #ffd8a8; font-size:.9rem; }
+.mud-main-content > .server-banner { top:48px; }
+.server-banner-text { flex:1 1 200px; min-width:0; }
+.server-banner .server-banner-retry { min-height:var(--touch); font-weight:600; }
+html[data-theme="dark"] .server-banner { background:#3a2a10; color:#ffd8a8; border-color:#5c4314; }
+
+/* ErrorView.razor: exception details, debug builds only. */
+.error-details { max-width:100%; text-align:start; font-size:.8rem; opacity:.8; }
+.error-details pre { white-space:pre-wrap; overflow-wrap:anywhere; margin:.5rem 0 0; }
+
+/* Last-resort #blazor-error-ui (index.html) holds both languages: show only the one matching <html lang>. */
+html[lang="ar"] #blazor-error-ui [data-lang="en"], html:not([lang="ar"]) #blazor-error-ui [data-lang="ar"] { display:none; }
+#blazor-error-ui .reload { display:inline-flex; align-items:center; min-height:var(--touch); }
+
+/* Users & Roles page: role checkbox + its one-line explanation (UserRolesDialog, UserDialog). */
+.role-option { margin-bottom:.5rem; }
+.role-option .role-help { display:block; margin-inline-start:44px; margin-top:-6px; }
+.role-filter .mud-chip { min-height:32px; }
+
+/* System activity pages (Pages/SystemActivity): summary tiles, technical text (paths, ids), detail tables. */
+.toolbar > .mud-picker { flex:1 1 calc(50% - .4rem); min-width:140px; }
+@media (min-width:600px) { .toolbar > .mud-picker { flex:0 1 200px; } }
+.activity-tile { border-radius:14px!important; height:100%; }
+.activity-tile-link { cursor:pointer; }
+.activity-tile-link:hover { background:var(--scout-green-soft); }
+.activity-path { font-family:Consolas,"Courier New",monospace; font-size:.78rem; overflow-wrap:anywhere; }
+.audit-summary { font-size:.85rem; overflow-wrap:anywhere; }
+.details-table th { width:35%; text-align:start; color:var(--mud-palette-text-secondary); font-weight:500; }
+.changes-table td, .changes-table th { text-align:start; overflow-wrap:anywhere; vertical-align:top; }
+.changes-field { font-family:Consolas,"Courier New",monospace; font-size:.75rem; overflow-wrap:break-word !important; word-break:normal; }
+.changes-old { color:#c62828; }  .changes-new { color:#2e7d32; }
+html[data-theme="dark"] .changes-old { color:#ef9a9a; }  html[data-theme="dark"] .changes-new { color:#a5d6a7; }

@@ -1,0 +1,84 @@
+@typeparam TItem
+@*
+    Reusable server-side table: search box + optional filters + paging (all done by the API).
+    Usage:
+      <PagedTable @ref="_table" TItem="MemberDto" Load="LoadAsync">
+          <Filters> MudSelect filters; call _table.ReloadAsync() when they change </Filters>
+          <Header> <MudTh>..</MudTh> </Header>
+          <Row> <MudTd DataLabel="..">@context.X</MudTd> </Row>
+      </PagedTable>
+    Load receives a PagedQuery (page/pageSize/search) and returns PagedResult (null = load failed).
+    MOBILE (< 960px): rows become cards (CSS in app.css). Mark cells so the card reads well:
+      Class="cell-title"   first line of the card, no label (name / person / date)
+      Class="cell-actions" the RowActions cell, bottom of the card, no label
+      Class="cell-block"   label above the value (wide content: chips, progress bars, inputs)
+    Phones get a compact pager (no "rows per page").
+*@
+<MudPaper Class="pa-4 section-card list-card" Elevation="1">
+    <div class="toolbar">
+        <MudTextField T="string" Value="_search" ValueChanged="OnSearch" DebounceInterval="400" Placeholder="@T("Search")"
+                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined"
+                      Margin="Margin.Dense" Clearable="true" Class="search-box" aria-label="@T("Search")" />
+        @Filters
+    </div>
+    @if (_failed)
+    {
+        <div class="state-box">
+            <MudIcon Icon="@Icons.Material.Filled.ErrorOutline" Color="Color.Error" />
+            <MudText>@T("LoadFailed")</MudText>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Refresh" OnClick="ReloadAsync">@T("Retry")</MudButton>
+        </div>
+    }
+    <MudTable @ref="_table" T="TItem" ServerData="ServerData" Hover="true" Breakpoint="Breakpoint.Sm" Loading="_loading" Elevation="0"
+              LoadingProgressColor="Color.Primary" RowsPerPage="10" Class="@(_failed ? "d-none" : "")">
+        <HeaderContent>@Header</HeaderContent>
+        <RowTemplate>@Row(context)</RowTemplate>
+        <NoRecordsContent>
+            <div class="state-box"><MudIcon Icon="@Icons.Material.Filled.Inbox" /><MudText>@(string.IsNullOrWhiteSpace(_search) ? T("NoData") : T("NoResults"))</MudText></div>
+        </NoRecordsContent>
+        <PagerContent>
+            <MudHidden Breakpoint="Breakpoint.SmAndDown">
+                <MudTablePager PageSizeOptions="new[] { 10, 25, 50, 100 }" RowsPerPageString="@T("RowsPerPage")" InfoFormat="@T("PagerInfo")" />
+            </MudHidden>
+            <MudHidden Breakpoint="Breakpoint.MdAndUp">
+                <MudTablePager HideRowsPerPage="true" InfoFormat="@T("PagerInfo")" Class="pager-compact" />
+            </MudHidden>
+        </PagerContent>
+    </MudTable>
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public Func<PagedQuery, Task<PagedResult<TItem>?>> Load { get; set; } = default!;
+    [Parameter] public RenderFragment? Filters { get; set; }
+    [Parameter] public RenderFragment? Header { get; set; }
+    [Parameter, EditorRequired] public RenderFragment<TItem> Row { get; set; } = default!;
+
+    private MudTable<TItem>? _table;
+    private string? _search;
+    private bool _loading, _failed;
+
+    /// <summary>Re-query the current page (call after create/edit/delete or when a filter changes).</summary>
+    public Task ReloadAsync() => _table?.ReloadServerData() ?? Task.CompletedTask;
+
+    private async Task OnSearch(string? value) { _search = value; await ReloadAsync(); }
+
+    // MudTable calls this and re-renders only ITSELF. The failed / not-failed state lives in this component's markup
+    // (error box + hiding the table), so this component must re-render when it changes - otherwise a failure
+    // (e.g. server down) showed "No data yet" instead of "Could not load data" + Retry.
+    private async Task<TableData<TItem>> ServerData(TableState state, CancellationToken ct)
+    {
+        var wasFailed = _failed;
+        _loading = true; _failed = false;
+        TableData<TItem> data;
+        try
+        {
+            var result = await Load(new PagedQuery { Page = state.Page + 1, PageSize = state.PageSize, Search = _search });
+            if (result is null) _failed = true;
+            data = new TableData<TItem> { Items = result?.Items ?? [], TotalItems = result?.TotalCount ?? 0 };
+        }
+        catch (Exception) { _failed = true; data = new TableData<TItem> { Items = [], TotalItems = 0 }; }
+        finally { _loading = false; }
+        if (_failed != wasFailed) StateHasChanged();
+        return data;
+    }
+}

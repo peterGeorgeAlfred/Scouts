@@ -7,6 +7,21 @@
 | `Scouts.Api` | ASP.NET Core Web API. Identity bearer tokens (`/identity/login`, `/identity/refresh` from `MapIdentityApi`). EF Core SQL Server. Static files for uploads (`wwwroot/uploads`). |
 | `Scouts.Client` | Blazor WebAssembly PWA + MudBlazor. Talks to the API with a bearer token stored in `localStorage`. |
 | `Scouts.Api.Tests` | xUnit – currently contract validation only. |
+| `Scouts.Web` | **Single-project host**: a copy of Api + Client + Shared in ONE project (Blazor Server). One publish serves `/api`, `/identity`, `/health` and the pages. See below. |
+
+## Single-project host (Scouts.Web)
+`src/Scouts.Web` was copied from the three projects above (namespaces `Scouts.Api` → `Scouts.Web`, `Scouts.Client` → `Scouts.Web.Client`; DTOs kept in namespace `Scouts.Shared`). Layout: server code at the root (`Controllers/`, `Data/` incl. migrations, `Services/`), UI in `Client/` (same `Components/`, `Layout/`, `Pages/`, `Resources/`, `Services/`), DTOs in `Shared/Contracts.cs`. Run: `dotnet run --project src/Scouts.Web --launch-profile https` → https://localhost:7083. Publish: `dotnet publish src/Scouts.Web -c Release`.
+
+How it works and why:
+- **Interactive Server, prerender off** (`Client/App.razor` = host page, was `index.html`; `Client/Routes.razor` = router, was `App.razor`). Prerender is off because pages read the token/language from `localStorage` through JS before their first render.
+- **Pages still call the API over HTTP** (`ApiClient` → this same app's `/api`, from the server). Permission checks therefore stay only in the controllers (`ScopeAccessService`), and the same API keeps serving other clients. Base address = the URL the browser opened; set `Api:InternalBaseUrl` (e.g. `http://localhost:5000/`) if the server cannot reach its own public URL behind a proxy.
+- **Scoped = per circuit (browser tab)**, not per app. Never put per-user state in `static` fields. Culture is per user: `CultureCircuitHandler` applies `UiStateService.Culture` on every circuit activity (never `CultureInfo.DefaultThread*`). `ApiErrors.Translate` reads the current culture for the same reason.
+- **Real client IP in the action log**: the UI's own API calls carry a per-process secret header + the browser's IP/User-Agent (`Services/InternalCall.cs`, captured in `App.razor` → `Routes.razor` → `CircuitClient`). `InternalCallMiddleware` (first middleware) trusts the IP only when the secret matches. Internal calls also skip the HTTPS redirect, because following a redirect would drop the bearer header.
+- **Action log** records only `/api/*` and `/identity/*` here. Pages, `/_blazor` (SignalR), static files and `/health` are not logged.
+- **Page endpoints are `AllowAnonymous()`** in `Program.cs`. The page request carries no bearer token, so `AuthorizeRouteView` enforces sign-in inside the circuit, and the API protects every piece of data.
+- **404**: unknown API paths return ProblemDetails JSON. Unknown page URLs are re-executed to `Client/Pages/NotFound.razor` (`/not-found`); `UseRouting()` must stay after the status-code middleware for this to work.
+- **No offline PWA**: Blazor Server needs the connection. `wwwroot/service-worker.js` is a kill switch that removes the old WASM service worker from browsers that installed it. When the server stops, Blazor's own reconnect dialog appears; the `ServerStatus` banner still covers "database down" (503).
+- **Uploads** go to `src/Scouts.Web/wwwroot/uploads`. When moving from the old API, copy the existing files from `src/Scouts.Api/wwwroot/uploads`.
 
 ## Request flow
 ```

@@ -1,0 +1,114 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject UiStateService Ui
+@inject AuthService Auth
+@inject PermissionService Perms
+@inject NavigationManager Navigation
+@inject ServerStatus Status
+@inject TokenRefresher Refresher
+
+@* MudRTLProvider flips every MudBlazor component (drawer side, paddings, icons, inputs) for Arabic. *@
+<MudThemeProvider Theme="AppTheme.Theme" IsDarkMode="@Ui.IsDark" />
+@* Popover/Dialog/Snackbar providers MUST stay inside MudRTLProvider, otherwise dialogs, dropdowns and pickers stay LTR. *@
+<MudRTLProvider RightToLeft="@Ui.IsRtl">
+    <MudPopoverProvider />
+    <MudDialogProvider CloseButton="true" MaxWidth="MaxWidth.Medium" FullWidth="true" />
+    <MudSnackbarProvider />
+    <MudLayout>
+        @* MOBILE FIRST: on phones (< 960px) the bar shows only logo, name and the user's photo. Menu, theme, language and
+           sign out are desktop-only here (d-none d-md-flex); on phones they live in BottomNav's "More" sheet (thumb reach). *@
+        <MudAppBar Elevation="1" Color="Color.Primary" Dense="true">
+            <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="ToggleDrawer" aria-label="@Ui.T("OpenMenu")" Class="d-none d-md-inline-flex" />
+            <img src="icons/icon-192.png" alt="" class="appbar-logo d-md-none" />
+            <MudText Typo="Typo.h6" Class="mx-2 text-truncate">@Ui.T("AppName")</MudText>
+            <MudSpacer />
+            <div class="d-none d-md-flex align-center">
+                <MudTooltip Text="@Ui.T("ToggleTheme")">
+                    <MudIconButton Icon="@(Ui.IsDark ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)" Color="Color.Inherit" OnClick="Ui.ToggleThemeAsync" aria-label="@Ui.T("ToggleTheme")" />
+                </MudTooltip>
+            </div>
+            <UserBadge />
+            <div class="d-none d-md-flex align-center">
+                <LanguageSwitch />
+                <MudTooltip Text="@Ui.T("SignOut")">
+                    <MudIconButton Icon="@Icons.Material.Filled.Logout" Color="Color.Inherit" OnClick="Logout" aria-label="@Ui.T("SignOut")" />
+                </MudTooltip>
+            </div>
+        </MudAppBar>
+        @* Desktop only: MudHidden removes the drawer below 960px (phones use BottomNav), so it can never cover the page there.
+           Anchor.Start = left in English, right in Arabic (MudRTLProvider handles it). Do not switch to End for RTL. *@
+        <MudHidden Breakpoint="Breakpoint.SmAndDown">
+            <MudDrawer @bind-Open="_drawerOpen" Elevation="2" Variant="DrawerVariant.Responsive" Anchor="Anchor.Start" ClipMode="DrawerClipMode.Never">
+                @* Render after permissions load: NavMenu has no parameters, so it would not re-render on its own. *@
+                @if (Perms.Loaded) { <NavMenu /> }
+            </MudDrawer>
+        </MudHidden>
+        <MudMainContent>
+            <ServerStatusBanner />
+            <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="app-content">
+                @if (Perms.Loaded)
+                {
+                    @* A page that throws shows ErrorView (friendly, translated) instead of Blazor's yellow error bar;
+                       the menus stay usable. Recovered on every navigation (OnParametersSet) and when the connection comes back. *@
+                    <ErrorBoundary @ref="_errorBoundary">
+                        <ChildContent>@Body</ChildContent>
+                        <ErrorContent Context="exception"><ErrorView Exception="exception" OnRetry="RecoverPage" /></ErrorContent>
+                    </ErrorBoundary>
+                }
+                else { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+            </MudContainer>
+        </MudMainContent>
+        @if (Perms.Loaded) { <BottomNav /> }
+    </MudLayout>
+</MudRTLProvider>
+
+@code {
+    private bool _drawerOpen = true;
+    private ErrorBoundary? _errorBoundary;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Ui.Changed += OnUiChanged;
+        Status.Restored += OnConnectionRestored;
+        Refresher.SessionExpired += OnSessionExpired;
+        await Perms.EnsureLoadedAsync(); // pages read Perms.Current synchronously
+    }
+
+    // Body changes on every navigation: leave the error screen when the user goes to another page.
+    protected override void OnParametersSet() => _errorBoundary?.Recover();
+
+    private void RecoverPage() => _errorBoundary?.Recover();
+
+    private void OnConnectionRestored() => InvokeAsync(async () =>
+    {
+        _errorBoundary?.Recover();
+        if (Perms.LoadFailed)
+        {
+            // Started while the server was down: menus and page were built without permissions. Reset -> the layout
+            // drops NavMenu/BottomNav/@Body (progress bar) and creates them again, so every page loads its data fresh.
+            Perms.Reset();
+            StateHasChanged();
+            await Perms.EnsureLoadedAsync();
+        }
+        StateHasChanged();
+    });
+
+    // Refresh token rejected (signed out elsewhere, expired): sign out and tell the user on the login page.
+    private void OnSessionExpired() => InvokeAsync(async () =>
+    {
+        var returnUrl = Uri.EscapeDataString(new Uri(Navigation.Uri).PathAndQuery);
+        await Auth.LogoutAsync();
+        Navigation.NavigateTo($"login?expired=true&returnUrl={returnUrl}");
+    });
+
+    private void OnUiChanged() => InvokeAsync(StateHasChanged);
+    private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
+    private async Task Logout() { await Auth.LogoutAsync(); Navigation.NavigateTo("login", true); }
+
+    public void Dispose()
+    {
+        Ui.Changed -= OnUiChanged;
+        Status.Restored -= OnConnectionRestored;
+        Refresher.SessionExpired -= OnSessionExpired;
+    }
+}

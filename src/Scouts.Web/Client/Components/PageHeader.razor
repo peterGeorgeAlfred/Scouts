@@ -1,0 +1,47 @@
+@* Standard page title row, MOBILE FIRST. Also sets the browser tab title.
+   - BackHref: back arrow before the title (arrow flips in Arabic). Use it on edit/detail pages instead of a "Back" button.
+   - AddText + AddHref (link) or OnAdd (callback): the page's main "create" action.
+       Phones (< 960px): floating button above the bottom bar, in thumb reach. Desktop: filled button in the header.
+       CanAdd=false hides it. Pass OnAdd always and use CanAdd for the condition (conditional EventCallback = CS1503, see GOTCHAS).
+   - ChildContent: other buttons; they wrap under the title on phones. *@
+<PageTitle>@Title - @T("AppName")</PageTitle>
+<div class="page-heading">
+    <div class="page-title">
+        @if (BackHref is not null)
+        {
+            <MudIconButton Icon="@(Ui.IsRtl ? Icons.Material.Filled.ArrowForward : Icons.Material.Filled.ArrowBack)" Href="@BackHref"
+                           aria-label="@T("Back")" title="@T("Back")" Class="page-back" />
+        }
+        <div class="page-title-text">
+            <MudText Typo="Typo.h4" Class="page-title-h">@Title</MudText>
+            @if (!string.IsNullOrWhiteSpace(Subtitle)) { <MudText Typo="Typo.body2" Color="Color.Secondary" Class="page-subtitle">@Subtitle</MudText> }
+        </div>
+    </div>
+    @if (ChildContent is not null || ShowAdd)
+    {
+        <div class="page-actions">
+            @ChildContent
+            @if (ShowAdd)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@AddIcon" Href="@AddHref" OnClick="OnAdd" Class="d-none d-md-inline-flex">@AddText</MudButton>
+            }
+        </div>
+    }
+</div>
+@if (ShowAdd)
+{
+    <MudFab Color="Color.Primary" StartIcon="@AddIcon" Label="@AddText" Href="@AddHref" OnClick="OnAdd" Class="mobile-fab d-md-none" aria-label="@AddText" />
+}
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public string? BackHref { get; set; }
+    [Parameter] public string? AddText { get; set; }
+    [Parameter] public string? AddHref { get; set; }
+    [Parameter] public EventCallback OnAdd { get; set; }
+    [Parameter] public string AddIcon { get; set; } = Icons.Material.Filled.Add;
+    [Parameter] public bool CanAdd { get; set; } = true;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private bool ShowAdd => CanAdd && !string.IsNullOrWhiteSpace(AddText) && (AddHref is not null || OnAdd.HasDelegate);
+}

@@ -1,0 +1,25 @@
+<!--
+  Scouts.Web = the WHOLE app in one deployable project (one `dotnet publish`, one site):
+   - Web API (Controllers/, /identity, /health) - same endpoints as the old Scouts.Api, still usable by other clients.
+   - Blazor Server UI (Client/) - same pages as the old Scouts.Client (WASM), rendered interactively on the server.
+   - DTOs (Shared/Contracts.cs, namespace Scouts.Shared kept on purpose so the copied code compiles unchanged).
+  See docs/ARCHITECTURE.md "Single-project host (Scouts.Web)".
+-->
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <RootNamespace>Scouts.Web</RootNamespace>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design"><PrivateAssets>all</PrivateAssets><IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets></PackageReference>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="MudBlazor" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Translations are embedded in the DLL as Scouts.Web.Client.Resources.<lang>.json (see Client/Services/UiStateService.cs). -->
+    <EmbeddedResource Include="Client/Resources/*.json" />
+    <Content Remove="Client/Resources/*.json" />
+  </ItemGroup>
+</Project>
