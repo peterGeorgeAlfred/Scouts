@@ -106,7 +106,7 @@ app.UseMiddleware<InternalCallMiddleware>();                       // first: rea
 app.UseMiddleware<Scouts.Web.Services.Audit.ActionLogMiddleware>(); // logs the status the client really receives
 app.UseExceptionHandler();   // catches exceptions from everything below
 app.UseWhen(IsApiPath, api => api.UseStatusCodePages());              // empty 4xx/5xx bodies (Forbid(), NotFound()) -> ProblemDetails
-app.UseWhen(c => !IsApiPath(c), ui => ui.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true)); // unknown page -> 404 page
+app.UseWhen(c => !IsApiPath(c), ui => ui.UseStatusCodePagesWithReExecute("/not-found")); // unknown page -> app shell with 404 status
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 // Internal calls skip the redirect: following it would drop the bearer header (Api:InternalBaseUrl may be plain http).
 app.UseWhen(c => !InternalCall.IsInternal(c), web => web.UseHttpsRedirection());

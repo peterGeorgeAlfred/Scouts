@@ -4,17 +4,23 @@
    - Blazor Server UI (Client/) - same pages as the old Scouts.Client (WASM), rendered interactively on the server.
    - DTOs (Shared/Contracts.cs, namespace Scouts.Shared kept on purpose so the copied code compiles unchanged).
   See docs/ARCHITECTURE.md "Single-project host (Scouts.Web)".
+
+  .NET 9 (the other projects are .NET 10): TargetFramework overrides Directory.Build.props, and VersionOverride pins
+  the Microsoft packages to 9.0.x instead of the 10.0.x in Directory.Packages.props. LangVersion 13 = C# of .NET 9, so
+  the project also builds with a .NET 9-only SDK. Do NOT use .NET 10-only APIs here (e.g. Router.NotFoundPage).
 -->
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <LangVersion>13.0</LangVersion>
     <RootNamespace>Scouts.Web</RootNamespace>
     <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design"><PrivateAssets>all</PrivateAssets><IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets></PackageReference>
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" VersionOverride="9.0.23" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" VersionOverride="9.0.23" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" VersionOverride="9.0.23"><PrivateAssets>all</PrivateAssets><IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets></PackageReference>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" VersionOverride="9.0.23" />
     <PackageReference Include="MudBlazor" />
   </ItemGroup>
   <ItemGroup>

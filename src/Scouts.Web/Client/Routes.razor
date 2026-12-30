@@ -6,14 +6,19 @@
 @if (_ready)
 {
     <CascadingAuthenticationState>
-        @* NotFoundPage: unknown links inside the app, and full page loads re-executed to /not-found by Program.cs. *@
-        <Router AppAssembly="@typeof(Routes).Assembly" NotFoundPage="typeof(Pages.NotFound)">
+        <Router AppAssembly="@typeof(Routes).Assembly">
             <Found Context="routeData">
                 <AuthorizeRouteView RouteData="routeData" DefaultLayout="@typeof(MainLayout)">
                     <NotAuthorized><RedirectToLogin /></NotAuthorized>
                 </AuthorizeRouteView>
                 <FocusOnNavigate RouteData="routeData" Selector="h4" />
             </Found>
+            @* Unknown URL (link inside the app, or a full page load that Program.cs answered with 404): the browser still
+               shows that URL, so the router lands here. Same content as the /not-found page. *@
+            <NotFound>
+                @* Full name on purpose: a short tag is not recognised (RZ10012) and would render nothing. *@
+                <LayoutView Layout="@typeof(MainLayout)"><Scouts.Web.Client.Pages.NotFound /></LayoutView>
+            </NotFound>
         </Router>
     </CascadingAuthenticationState>
 }

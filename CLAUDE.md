@@ -14,7 +14,7 @@ Read this first. It is loaded automatically by Claude Code. Details live in `doc
 ## Stack (do not change without asking)
 .NET 10 · Blazor WebAssembly PWA (`src/Scouts.Client`) · MudBlazor **9.14** · ASP.NET Core Web API + Identity bearer tokens (`src/Scouts.Api`) · EF Core 10 + SQL Server · shared DTOs (`src/Scouts.Shared/Contracts.cs`). Central package versions in `Directory.Packages.props`.
 
-**Two copies of the app exist right now.** `src/Scouts.Web` is the single-project version: API + Blazor **Server** UI + DTOs in one publish, copied from Api/Client/Shared. A fix made in one copy must also be made in the other until the old projects are removed. Paths map 1:1: `Scouts.Api/X` → `Scouts.Web/X`, `Scouts.Client/X` → `Scouts.Web/Client/X`, `Scouts.Shared/Contracts.cs` → `Scouts.Web/Shared/Contracts.cs`. Server-side rules for the UI (no per-user statics, culture per circuit, internal API calls): `docs/ARCHITECTURE.md` "Single-project host".
+**Two copies of the app exist right now.** `src/Scouts.Web` is the single-project version: API + Blazor **Server** UI + DTOs in one publish, copied from Api/Client/Shared, and it targets **.NET 9** (packages pinned with `VersionOverride` in its csproj, no .NET 10-only APIs). A fix made in one copy must also be made in the other until the old projects are removed. Paths map 1:1: `Scouts.Api/X` → `Scouts.Web/X`, `Scouts.Client/X` → `Scouts.Web/Client/X`, `Scouts.Shared/Contracts.cs` → `Scouts.Web/Shared/Contracts.cs`. Server-side rules for the UI (no per-user statics, culture per circuit, internal API calls): `docs/ARCHITECTURE.md` "Single-project host".
 
 ## Commands
 ```powershell
