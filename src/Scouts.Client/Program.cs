@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Microsoft.Extensions.Localization;
+using Microsoft.JSInterop;
 using MudBlazor.Services;
 using Scouts.Client;
 using Scouts.Client.Services;
@@ -35,4 +36,7 @@ var host = builder.Build();
 var ui = host.Services.GetRequiredService<UiStateService>();
 await ui.InitializeAsync();
 ApiErrors.Translate = ui.T; // friendly API error texts in the current language
+// Room kept free for a hosting ad bar at the bottom (wwwroot/appsettings*.json Ui:BottomInsetPx; clamped so a typo can't hide the UI).
+var bottomInset = Math.Clamp(builder.Configuration.GetValue("Ui:BottomInsetPx", 0), 0, 200);
+if (bottomInset > 0) await host.Services.GetRequiredService<IJSRuntime>().InvokeVoidAsync("scouts.setBottomInset", bottomInset);
 await host.RunAsync();

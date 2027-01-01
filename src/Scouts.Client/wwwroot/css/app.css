@@ -13,6 +13,10 @@
     --scout-green:#176B3A; --scout-gold:#D8A31A; --scout-green-soft:#e8f3ec;
     --bottom-nav-h:64px;                                  /* phone bottom bar (BottomNav.razor) */
     --safe-b:env(safe-area-inset-bottom, 0px);            /* iPhone home indicator */
+    /* Room kept free at the bottom for something the HOSTING puts over the page (free plans add a ~70px ad bar).
+       Set by config Ui:BottomInsetPx, never here: Scouts.Web writes it in Client/App.razor, Scouts.Client in Program.cs.
+       EVERYTHING pinned to the bottom (bottom bar, More sheet, save bar, phone dialogs, error bar) adds it. */
+    --host-inset-b:0px;
     --touch:44px;                                         /* minimum tap target */
 }
 html, body, #app { min-height:100%; margin:0; font-family:Inter,"Segoe UI",Tahoma,Arial,sans-serif; }
@@ -30,8 +34,8 @@ html[lang="ar"] body { line-height:1.7; }
 :is(h1, h2, h3, h4, h5, h6)[tabindex="-1"]:focus { outline:none; }
 
 /* ---- Page structure ------------------------------------------------------------------------------ */
-/* Bottom padding leaves room for the bottom bar + the floating "add" button so the last card is never covered. */
-.app-content { min-height:calc(100vh - 120px); padding:12px 12px calc(var(--bottom-nav-h) + var(--safe-b) + 88px); }
+/* Bottom padding leaves room for the bottom bar (+ host ads) so the last card is never covered. */
+.app-content { min-height:calc(100vh - 120px); padding:12px 12px calc(var(--bottom-nav-h) + var(--safe-b) + var(--host-inset-b) + 24px); }
 .appbar-logo { width:28px; height:28px; border-radius:8px; }
 
 /* PageHeader.razor: title (+ back arrow) on top, extra buttons wrap below on phones. */
@@ -43,9 +47,9 @@ html[lang="ar"] body { line-height:1.7; }
 .page-back { margin-inline-start:-8px; }
 .page-actions { display:flex; flex-wrap:wrap; gap:.5rem; }
 .page-actions > .mud-button-root { flex:1 1 auto; min-height:var(--touch); }
-
-/* Floating "add" button (PageHeader AddText): phones only, above the bottom bar, thumb side. */
-.mobile-fab { position:fixed !important; inset-inline-end:16px; bottom:calc(var(--bottom-nav-h) + var(--safe-b) + 16px); z-index:1140; }
+/* The "add" button (PageHeader AddText) lives IN the header on every screen size: full width under the title on phones.
+   It used to be a floating button on phones, but anything pinned to the bottom can be covered (host ads), so the
+   page's main action must never depend on it. */
 
 .section-card { border-radius:14px; }
 .toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem; justify-content:space-between; margin-bottom:1rem; }
@@ -58,7 +62,7 @@ html[lang="ar"] body { line-height:1.7; }
 
 /* Sticky save bar for forms and long lists (Edit pages, Attendance, Promotions).
    Sits just above the bottom bar on phones; the primary button fills the row for an easy thumb tap. */
-.form-actions { position:sticky; bottom:calc(var(--bottom-nav-h) + var(--safe-b)); z-index:5; display:flex; flex-wrap:wrap; align-items:center; gap:.5rem;
+.form-actions { position:sticky; bottom:calc(var(--bottom-nav-h) + var(--safe-b) + var(--host-inset-b)); z-index:5; display:flex; flex-wrap:wrap; align-items:center; gap:.5rem;
                 margin:1rem -16px -16px; padding:10px 16px; background:var(--mud-palette-surface); border-top:1px solid var(--mud-palette-lines-default);
                 border-radius:0 0 14px 14px; }
 .form-actions > .mud-button-root { min-height:var(--touch); flex:1 1 auto; }
@@ -67,7 +71,7 @@ html[lang="ar"] body { line-height:1.7; }
 .form-actions .full { flex:1 1 100%; }     /* own row (e.g. a confirm question) */
 
 /* ---- Phone bottom bar + "More" sheet (BottomNav.razor) ------------------------------------------ */
-.bottom-nav { position:fixed; inset-inline:0; bottom:0; z-index:1150; display:flex; height:calc(var(--bottom-nav-h) + var(--safe-b)); padding-bottom:var(--safe-b);
+.bottom-nav { position:fixed; inset-inline:0; bottom:var(--host-inset-b); z-index:1150; display:flex; height:calc(var(--bottom-nav-h) + var(--safe-b)); padding-bottom:var(--safe-b);
               background:var(--mud-palette-surface); border-top:1px solid var(--mud-palette-lines-default); box-shadow:0 -2px 12px rgba(0,0,0,.08); }
 .bottom-nav-item { flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
                    border:0; background:none; font:inherit; font-size:.72rem; line-height:1.2; color:var(--mud-palette-text-secondary); text-decoration:none; cursor:pointer; }
@@ -78,7 +82,7 @@ html[lang="ar"] body { line-height:1.7; }
 html[data-theme="dark"] .bottom-nav-item.active .mud-icon-root { background:rgba(98,200,135,.18); }
 
 .sheet-backdrop { position:fixed; inset:0; z-index:1350; background:rgba(0,0,0,.4); animation:fade-in .15s ease-out both; }
-.more-sheet { position:fixed; inset-inline:0; bottom:0; z-index:1360; max-height:85dvh; overflow-y:auto; outline:none;
+.more-sheet { position:fixed; inset-inline:0; bottom:var(--host-inset-b); z-index:1360; max-height:calc(85dvh - var(--host-inset-b)); overflow-y:auto; outline:none;
               padding:8px 16px calc(16px + var(--safe-b)); background:var(--mud-palette-surface); color:var(--mud-palette-text-primary);
               border-radius:20px 20px 0 0; box-shadow:0 -8px 30px rgba(0,0,0,.25); animation:sheet-up .2s ease-out both; }
 .sheet-handle { width:40px; height:4px; border-radius:2px; margin:0 auto 12px; background:var(--mud-palette-lines-default); }
@@ -96,10 +100,9 @@ html[data-theme="dark"] .bottom-nav-item.active .mud-icon-root { background:rgba
 /* Keep the page still while the sheet is open. */
 body:has(.more-sheet) { overflow:hidden; }
 
-/* While typing on a phone the keyboard needs the room: hide the bottom bar and drop the save bar to the edge. */
-body:has(input:not([type="checkbox"]):not([type="radio"]):focus, textarea:focus) .bottom-nav,
-body:has(input:not([type="checkbox"]):not([type="radio"]):focus, textarea:focus) .mobile-fab { display:none !important; }
-body:has(input:not([type="checkbox"]):not([type="radio"]):focus, textarea:focus) .form-actions { bottom:0; }
+/* While typing on a phone the keyboard needs the room: hide the bottom bar and drop the save bar to the edge (above host ads). */
+body:has(input:not([type="checkbox"]):not([type="radio"]):focus, textarea:focus) .bottom-nav { display:none !important; }
+body:has(input:not([type="checkbox"]):not([type="radio"]):focus, textarea:focus) .form-actions { bottom:var(--host-inset-b); }
 
 @keyframes sheet-up { from { transform:translateY(100%); } to { transform:none; } }
 @keyframes fade-in { from { opacity:0; } to { opacity:1; } }
@@ -120,7 +123,7 @@ body:has(input:not([type="checkbox"]):not([type="radio"]):focus, textarea:focus)
 .login-logo { width:80px; height:80px; border-radius:22px; }
 
 /* ---- Auth (login) ------------------------------------------------------------------------------- */
-.auth-shell { position:relative; min-height:100vh; min-height:100dvh; display:grid; place-items:center; padding:1rem;
+.auth-shell { position:relative; min-height:100vh; min-height:100dvh; display:grid; place-items:center; padding:1rem 1rem calc(1rem + var(--host-inset-b));
               background:radial-gradient(circle at top right,#dff2e5,transparent 38%),linear-gradient(135deg,#f8fbf8,#eef4ef); }
 html[data-theme="dark"] .auth-shell { background:radial-gradient(circle at top right,#16301f,transparent 38%),linear-gradient(135deg,#101613,#14201a); }
 .auth-lang { position:absolute; top:.5rem; inset-inline-end:.5rem; color:var(--scout-green); }
@@ -173,7 +176,7 @@ html[data-theme="dark"] .upload-icon { color:#62C887; }
 }
 
 /* ---- Unhandled error banner --------------------------------------------------------------------- */
-#blazor-error-ui { display:none; position:fixed; bottom:0; inset-inline:0; background:#fff3cd; color:#3b2f00; padding:.8rem 1.2rem calc(.8rem + var(--safe-b)); z-index:10000; align-items:center; gap:1rem; }
+#blazor-error-ui { display:none; position:fixed; bottom:var(--host-inset-b); inset-inline:0; background:#fff3cd; color:#3b2f00; padding:.8rem 1.2rem calc(.8rem + var(--safe-b)); z-index:10000; align-items:center; gap:1rem; }
 #blazor-error-ui .reload { color:#176B3A; font-weight:600; margin-inline-start:.5rem; }
 #blazor-error-ui .dismiss { cursor:pointer; margin-inline-start:auto; font-size:1.2rem; }
 
@@ -215,8 +218,9 @@ html[lang="ar"] .mud-input-control > .mud-input-control-input-container > .mud-i
 
 /* ---- Dialogs: bottom sheets on phones (< 600px), buttons full width at the bottom (thumb reach) -- */
 @media (max-width:599.98px) {
-    .mud-dialog-container { align-items:flex-end !important; justify-content:stretch !important; padding:0 !important; }
-    .mud-dialog-container .mud-dialog { width:100% !important; max-width:100% !important; margin:0 !important; max-height:92dvh;
+    /* padding-bottom lifts the sheet above host ads, so Save/Cancel stay tappable. */
+    .mud-dialog-container { align-items:flex-end !important; justify-content:stretch !important; padding:0 0 var(--host-inset-b) !important; }
+    .mud-dialog-container .mud-dialog { width:100% !important; max-width:100% !important; margin:0 !important; max-height:calc(92dvh - var(--host-inset-b));
                                         border-radius:20px 20px 0 0 !important; padding-bottom:var(--safe-b); animation:sheet-up .2s ease-out both; }
     .mud-dialog .mud-dialog-content { padding:8px 16px; }
     .mud-dialog .mud-dialog-actions { padding:12px 16px; border-top:1px solid var(--mud-palette-lines-default); }
@@ -227,7 +231,7 @@ html[lang="ar"] .mud-input-control > .mud-input-control-input-container > .mud-i
    Tablets and up (>= 600px)
    ===================================================================================================== */
 @media (min-width:600px) {
-    .app-content { padding:16px 24px calc(var(--bottom-nav-h) + var(--safe-b) + 88px); }
+    .app-content { padding:16px 24px calc(var(--bottom-nav-h) + var(--safe-b) + var(--host-inset-b) + 24px); }
     .page-heading { flex-direction:row; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:1.5rem; }
     .page-actions > .mud-button-root { flex:0 0 auto; }
     .search-box { flex:1 1 240px; max-width:360px; }
@@ -242,12 +246,13 @@ html[lang="ar"] .mud-input-control > .mud-input-control-input-container > .mud-i
 }
 
 /* =====================================================================================================
-   Desktop (>= 960px): side drawer, no bottom bar, no floating button
+   Desktop (>= 960px): side drawer, no bottom bar (host ads still reserved at the bottom)
    ===================================================================================================== */
 @media (min-width:960px) {
-    .app-content { padding:24px; }
+    .app-content { padding:24px 24px calc(24px + var(--host-inset-b)); }
+    .mud-drawer .mud-drawer-content { padding-bottom:var(--host-inset-b); } /* last menu items can scroll above host ads */
     .page-title-h.mud-typography-h4 { font-size:2.125rem; }
-    .form-actions { bottom:0; }
+    .form-actions { bottom:var(--host-inset-b); }
     .row-actions .mud-icon-button { padding:5px; }
     .upload-icon { width:30px; height:30px; }
     .attendance-toggle { width:auto; }

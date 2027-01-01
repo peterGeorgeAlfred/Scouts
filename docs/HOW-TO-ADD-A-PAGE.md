@@ -65,7 +65,8 @@ Copy `GroupsController`/`TeamsController`. Mandatory parts:
 **Mobile first** (phones < 960px: rows become cards, no drawer, bottom bar):
 - Always put `DataLabel` on `MudTd` (the card shows it as the row label).
 - `Class="cell-title"` on the main cell (card heading, no label), `Class="cell-actions"` on the `RowActions` cell (bottom of the card, no label), `Class="cell-block"` for wide values (chips, progress bars, inputs: label above value).
-- The create button goes in `PageHeader` (`AddText` + `OnAdd` or `AddHref`, condition in `CanAdd`): filled header button on desktop, floating button above the bottom bar on phones. Don't put it in `ChildContent`.
+- The create button goes in `PageHeader` (`AddText` + `OnAdd` or `AddHref`, condition in `CanAdd`): filled header button on every screen size (full width under the title on phones). Don't put it in `ChildContent`, and don't add floating buttons: the hosting's ad bar can cover anything pinned to the bottom.
+- Anything you pin to the bottom yourself (`position:fixed`/`sticky; bottom:`) must add `var(--host-inset-b)` (room for the host's ad bar, config `Ui:BottomInsetPx`), like `.bottom-nav` and `.form-actions` in `app.css`.
 - Tables outside `PagedTable`: `Breakpoint="Breakpoint.Sm"` and `Elevation="0"` (Sm everywhere, so all pages switch to cards at the same width).
 
 ## 6. Form – dialog (copy `Pages/Groups/GroupDialog.razor`) or page (copy `Pages/Members/MemberEdit.razor`)

@@ -23,6 +23,7 @@ How it works and why:
 - **Page endpoints are `AllowAnonymous()`** in `Program.cs`. The page request carries no bearer token, so `AuthorizeRouteView` enforces sign-in inside the circuit, and the API protects every piece of data.
 - **404**: unknown API paths return ProblemDetails JSON. Unknown page URLs are re-executed to `Client/Pages/NotFound.razor` (`/not-found`); `UseRouting()` must stay after the status-code middleware for this to work.
 - **No offline PWA**: Blazor Server needs the connection. `wwwroot/service-worker.js` is a kill switch that removes the old WASM service worker from browsers that installed it. When the server stops, Blazor's own reconnect dialog appears; the `ServerStatus` banner still covers "database down" (503).
+- **Hosting ad bar**: the free hosting plan shows a ~70px ad bar over the bottom of every page. `Ui:BottomInsetPx` (appsettings.json = 70, Development = 0) becomes the CSS variable `--host-inset-b` (written by `Client/App.razor`), and everything pinned to the bottom sits above it. On a plan without ads, set it to 0 in appsettings.json on the server, or set the environment variable `Ui__BottomInsetPx=0`. No rebuild is needed; restart the app. The old WASM client reads the same key from `wwwroot/appsettings*.json` (Production = 70) in `Program.cs`.
 - **Uploads** go to `src/Scouts.Web/wwwroot/uploads`. When moving from the old API, copy the existing files from `src/Scouts.Api/wwwroot/uploads`.
 
 ## Request flow

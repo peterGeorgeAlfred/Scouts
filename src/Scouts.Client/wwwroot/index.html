@@ -33,7 +33,9 @@
                 document.documentElement.lang = language;
                 document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
                 document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-            }
+            },
+            // Hosting ad bar over the page bottom (free plan): Program.cs passes config Ui:BottomInsetPx (app.css --host-inset-b).
+            setBottomInset: px => document.documentElement.style.setProperty('--host-inset-b', px + 'px')
         };
         navigator.serviceWorker?.register('service-worker.js');
     </script>

@@ -1,7 +1,8 @@
 @* Standard page title row, MOBILE FIRST. Also sets the browser tab title.
    - BackHref: back arrow before the title (arrow flips in Arabic). Use it on edit/detail pages instead of a "Back" button.
    - AddText + AddHref (link) or OnAdd (callback): the page's main "create" action.
-       Phones (< 960px): floating button above the bottom bar, in thumb reach. Desktop: filled button in the header.
+       Filled button in the header on EVERY screen size (full width under the title on phones). No floating button:
+       things pinned to the bottom of the screen can be covered (e.g. a hosting ad bar) and users lost the Add action.
        CanAdd=false hides it. Pass OnAdd always and use CanAdd for the condition (conditional EventCallback = CS1503, see GOTCHAS).
    - ChildContent: other buttons; they wrap under the title on phones. *@
 <PageTitle>@Title - @T("AppName")</PageTitle>
@@ -23,15 +24,11 @@
             @ChildContent
             @if (ShowAdd)
             {
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@AddIcon" Href="@AddHref" OnClick="OnAdd" Class="d-none d-md-inline-flex">@AddText</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@AddIcon" Href="@AddHref" OnClick="OnAdd" Class="page-add">@AddText</MudButton>
             }
         </div>
     }
 </div>
-@if (ShowAdd)
-{
-    <MudFab Color="Color.Primary" StartIcon="@AddIcon" Label="@AddText" Href="@AddHref" OnClick="OnAdd" Class="mobile-fab d-md-none" aria-label="@AddText" />
-}
 @code {
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter] public string? Subtitle { get; set; }
